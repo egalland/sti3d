@@ -1,0 +1,82 @@
+.pf-wrap {
+  --pf-space: clamp(14px, 1.65vw, 22px);
+  --pf-border: 1px solid var(--line);
+  container-type: inline-size;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.pf-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; gap: var(--pf-space); }
+.pf-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space); }
+.pf-box { background: var(--paper); padding: clamp(16px, 2cqi, 25px); border-radius: 16px; border: var(--pf-border); min-width: 0; overflow-wrap: anywhere; }
+.pf-box h2 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 1.19rem; letter-spacing: -.035em; line-height: 1.3; font-weight: 650; color: var(--ink); }
+.pf-box h3 { font-weight: 630; font-size: 1rem; letter-spacing: -.025em; margin: 22px 0 0; }
+.pf-box p { font-size: .875rem; line-height: 1.5; color: var(--muted); margin: 8px 0 0; }
+.pf-box p b { color: var(--ink); }
+.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.pf-fields, .pf-box > label.pf-input { margin-top: 16px; }
+.pf-box .pf-input { display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; color: var(--ink); font-size: .875rem; line-height: 1.35; font-weight: 540; padding: 0; letter-spacing: normal; text-transform: none; }
+.pf-input > div { position: relative; }
+.pf-input div :is(input, select) {
+  appearance: none;
+  padding: 11px 58px 11px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  min-width: 0;
+  width: 100%;
+  border-radius: 9px;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 500;
+  font-size: 1rem;
+  border: var(--pf-border);
+  transition: border-color .2s, box-shadow .2s;
+}
+.pf-input div select { padding-right: 35px; text-overflow: ellipsis; cursor: pointer; }
+.pf-input input[type=number] { -moz-appearance: textfield; }
+.pf-input input::-webkit-outer-spin-button, .pf-input input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.pf-input input::placeholder { font-size: .875rem; color: var(--muted); }
+.pf-input div :is(input, select):focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 9%, transparent); }
+.pf-input > div > :is(span, svg) { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); font-size: .8125rem; }
+.pf-box .pf-tip { display: flex; gap: 8px; align-items: flex-start; font-size: .8125rem; margin-top: 16px; }
+.pf-tip svg { flex: none; margin-top: 2px; }
+.pf-box button.pf-save {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 16px;
+  border-radius: 9px;
+  border: 0;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pf-box button.pf-save:hover:not(:disabled) { opacity: .85; }
+.pf-box button.pf-save:disabled { opacity: .5; cursor: default; }
+.pf-results { position: sticky; top: 18px; }
+.pf-price { border-bottom: var(--pf-border); padding-bottom: 20px; }
+.pf-price > span { display: block; font-size: .9375rem; font-weight: 600; }
+.pf-price > strong { display: block; color: var(--accent); margin: 4px 0; font-size: clamp(2.4rem, 5cqi, 4.25rem); letter-spacing: -.055em; font-weight: 640; line-height: 1.1; }
+.pf-figures { margin-top: 20px; padding-bottom: 20px; border-bottom: var(--pf-border); }
+.pf-figures > div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.pf-figures span { color: var(--muted); font-size: .875rem; }
+.pf-figures strong { font-weight: 620; font-size: clamp(1.25rem, 2.2cqi, 1.75rem); letter-spacing: -.04em; }
+.pf-costs { font-size: .875rem; margin: 18px 0; }
+.pf-costs div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin: 9px 0; color: var(--muted); }
+.pf-costs dd, .pf-costs dt { margin: 0; }
+.pf-costs dd { color: var(--ink); text-align: right; }
+.pf-costs div.pf-sum { color: var(--ink); font-weight: 600; border-top: var(--pf-border); padding-top: 13px; margin-top: 14px; }
+.pf-costs div.pf-net { background: var(--bg); color: var(--ink); font-size: 1rem; font-weight: 620; padding: 14px; border-radius: 10px; }
+@container (max-width: 875px) {
+  .pf-layout { grid-template-columns: minmax(0, 1fr); }
+  .pf-stack { display: contents; }
+  .pf-results { grid-row: 2; position: static; }
+}
+@container (max-width: 450px) {
+  .pf-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pf-price > strong { font-size: 2.55rem; }
+  .pf-box button.pf-save { width: 100%; }
+}
