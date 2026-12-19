@@ -5,6 +5,7 @@ import {
   Layers3, Plus, Printer, Settings2, Timer, Zap,
 } from "lucide-react";
 import { calendar, chartWindow, known, parisDate, periods, production } from "./metrics.js";
+import { clock } from "./journal.js";
 import "./stats.css";
 
 const format = (n, decimals = 1) => known(n) ? n.toLocaleString("fr-FR", { maximumFractionDigits: decimals }) : "—";
@@ -25,6 +26,7 @@ const units = (n, symbol, decimals = 2) => known(n) ? format(n, decimals) + " " 
 const energy = n => units(n, "kWh", 3);
 const unitsByMetric = {
   jobs: { label: "Impressions", scale: 1, format: prints, precision: 0 },
+  displayedS: { label: "Durées affichées (h)", scale: 3600, format: clock, precision: 2 },
   s: { label: "Temps réel (h)", scale: 3600, format: duration, precision: 2 },
   g: { label: "Filament (g)", scale: 1, format: n => units(n, "g"), precision: 1 },
   cost: { label: "Coût calculé (€)", scale: 1, format: euros, precision: 2 },
@@ -57,14 +59,17 @@ function Summary({ history: h, machine, onSettings }) {
     </div>
     <div className="st-kpis">
       <Indicator icon={Box} label="Modèles uniques" value={format(h.models.size)} note="Collection complète" />
-      <Indicator icon={Printer} label="Impressions" value={format(count)} note={pieces(h.pieces) + (h.pieces === 1 ? " réussie" : " réussies")} />
-      <Indicator icon={Clock3} label="Temps machine" value={duration(h.seconds.total)} note={coverage(h.seconds, count, "Durées réelles")} />
+      <Indicator icon={Printer} label="Impressions" value={format(count)} note={h.quantities ? pieces(h.pieces) + (h.quantities < h.success ? " · partiel" : h.pieces === 1 ? " réussie" : " réussies") : h.success + " réussites"} />
+      <Indicator icon={Clock3} label="Temps mesuré" value={clock(h.seconds.total)} note={coverage(h.seconds, count, "Durées réelles")} />
       <Indicator icon={Layers3} label="Filament utilisé" value={h.grams.count ? units(h.grams.total / 1000, "kg", 3) : "—"} note={coverage(h.grams, count, "Poids renseignés")} />
       <Indicator icon={Coins} label={productionCost} value={euros(h.cost.total)} note={coverage(h.cost, count, "Matière et électricité")} />
       <Indicator icon={Euro} label={estimated ? "Moyenne estimée" : "Coût moyen"} value={euros(h.average)} note={h.cost.count ? "Sur " + prints(h.cost.count) : "Par impression"} />
       <Indicator icon={Zap} label="Énergie mesurée" value={energy(h.energy.total)} note={coverage(h.energy, count, "Relevés en kWh")} />
       <Indicator icon={Gauge} label="Utilisation" value={percent(h.utilization)} note={!h.since ? "Date d’achat requise" : h.utilization > 100 ? "Vérifier les durées" : coverage(h.seconds, count, "Jours calendaires entiers")} />
     </div>
+    {h.displayed.count > 0 && <div className="st-notes">
+      <a href="#journal"><b>{clock(h.displayed.total)}</b> de durées affichées pour {prints(h.displayed.count)} sans mesure. Voir le journal</a>
+    </div>}
     {(estimated || includeMachine || h.projected.count > 0) && <div className="st-notes">
       {includeMachine && <span>Avec achat machine{h.cost.count < count ? " · partiel" : ""}{estimated ? " · estimation" : ""} <b>{euros(machine + (h.cost.total ?? 0))}</b></span>}
       {estimated && <span>Les coûts incluent des estimations de matière ou d’électricité.</span>}
@@ -210,7 +215,7 @@ function Activity({ history, openModel }) {
       {byDay.get(selectedDay).map(job => {
         const model = models.get(job.modelId);
         return <button key={job.id} type="button" disabled={!model} onClick={() => openModel(job.modelId)}>
-          <b>{model?.name || "Sans modèle"}</b> <span>{jobStates[job.status]}{known(job.s) ? " · " + duration(job.s) : ""}</span>
+          <b>{model?.name || job.title || "Sans modèle"}</b> <span>{jobStates[job.status]}{known(job.s) ? " · " + clock(job.s) : known(job.displayedS) ? " · affiché " + clock(job.displayedS) : ""}</span>
         </button>;
       })}
     </div>}
@@ -224,7 +229,7 @@ function Ranking({ title, rows, metric, history, openModel }) {
   return <section className="st-panel st-ranking">
     <h2>{title}</h2>
     <p>{price ? "Coûts cumulés renseignés" + (history.jobs.some(j => j.costEstimated) ? ", estimations incluses" : "") : "Exemplaires réussis"}</p>
-    {!rows.length && <div className="st-no-list">{price ? "Aucun coût complet enregistré." : "Aucune pièce réussie enregistrée."}</div>}
+    {!rows.length && <div className="st-no-list">{price ? "Aucun coût complet enregistré." : "Aucune quantité réussie renseignée."}</div>}
     {rows.slice(0, all ? rows.length : 5).map(row => <button key={row.id} type="button" disabled={!history.models.has(row.id)} className="st-rank" onClick={() => openModel(row.id)}>
       <span><b>{row.name}</b> <strong>{price ? euros(row.cost) : pieces(row.pieces)}</strong></span>
       <i><i style={{ width: row[metric] / max * 100 + "%" }} /></i>
@@ -249,7 +254,7 @@ function Compare({ history, openModel }) {
         <tbody>{pairs.slice(0, all ? pairs.length : 5).map(job => {
           const model = models.get(job.modelId);
           const version = model?.versions?.find(v => v.id === job.versionId);
-          return <tr key={job.id}><td><button type="button" disabled={!model} onClick={() => openModel(job.modelId)}>{model?.name || "Sans modèle"} {version && <small>{version.label}</small>}</button></td>
+          return <tr key={job.id}><td><button type="button" disabled={!model} onClick={() => openModel(job.modelId)}>{model?.name || job.title || "Sans modèle"} {version && <small>{version.label}</small>}</button></td>
             <td>{date(job.date)}</td><td>{duration(job.estimatedS)}</td><td>{duration(job.s)}</td><td>{gap(job.s, job.estimatedS)}</td></tr>;
         })}</tbody>
         <tfoot><tr><td colSpan="2">Total · {prints(pairs.length)}</td><td>{duration(estimated)}</td><td>{duration(observed)}</td><td>{gap(observed, estimated)}</td></tr></tfoot>

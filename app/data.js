@@ -1,4 +1,5 @@
 import {validate} from './backup.js'
+import {mergeRows} from './journal.js'
 export const defaults={kg:20,kwh:0.20,watts:110,low:150,machine:null,since:"",lifetime:5000,maintenance:0.10,fee:10,fixed:0.30,pack:0.60,margin:30,labour:0,loss:0}
 export const sources=['ChatGPT','Personnel','Externe']
 export const states={todo:'À imprimer',printing:'En cours',success:'Réussi',failed:'Échoué',archived:'Archivé'}
@@ -61,6 +62,10 @@ export async function loadDb(query=''){
     const seed=await fetch('/seed/index.json',{cache:'no-store'})
     if(!seed.ok||!seed.headers.get('content-type')?.includes('json'))throw Error('Catalogue initial indisponible.')
     result.db=await seed.json()
+    if(result.initial?.journal && !result.db.journalInitialized){
+      result.db={...mergeRows(result.db,result.initial.journal).db,journalInitialized:true}
+    }
+    delete result.initial
   }
   result.db.settings={...defaults,...result.db.settings}
   validate(result.db)

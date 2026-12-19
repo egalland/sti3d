@@ -23,6 +23,23 @@ Commencer par importer un STL, un 3MF ou un G-code. Renseigner les tarifs, la pu
 - Les fichiers ont une limite de 90 Mio chacun. L’empreinte SHA‑256 permet de réutiliser un binaire identique. R2 contient les objets et instantanés au format JSON. D1 indexe les révisions pour détecter les modifications concurrentes.
 - L’export `.strate` regroupe le catalogue et les fichiers associés. Vérifier le résultat avant une restauration et garder une copie séparée. Le format vérifie les empreintes des fichiers. Les données restent en clair dans l’archive. Préférer un ordinateur pour les grosses collections.
 
+## Journal des impressions
+
+L’onglet `#journal` rassemble les impressions de la collection, les tâches sans modèle et les relevés locaux. Utiliser **Tâche** pour consigner une impression sans débiter le stock, y compris un modèle MakerWorld. Utiliser **Avec stock** pour préciser la version, les pièces et les bobines. Une lecture locale reste à vérifier. Pour éviter de compter deux fois une impression déjà saisie, associer le relevé depuis la tâche existante.
+
+Le journal accepte un CSV UTF-8 séparé par des points-virgules. Coller les lignes ou déposer un fichier unique pour afficher le nombre de tâches nouvelles et de doublons avant confirmation. Les colonnes de départ sont les suivantes.
+
+```csv
+date;heure;machine;plateau;duree_affichee;statut;titre
+```
+
+- Fournir les dates en AAAA-MM-JJ, les heures locales de Paris en HH:MM et les durées en HH:MM:SS ou avec une unité explicite (h, min, s). Les heures décimales sont acceptées.
+- Les colonnes supplémentaires reconnues sont `duree_estimee`, `poids_estime_g`, `duree_reelle`, `poids_reel_g`, `kwh`, `quantite`, `matiere`, `makerworld` et `note`. Laisser les valeurs inconnues vides.
+- Deux lignes ayant la même date, heure, machine, plateau et titre constituent un doublon. Une correction conserve l’identité de la ligne importée. Deux tentatives à des heures différentes restent distinctes.
+- Les bilans incluent les réussites, échecs et annulations. La durée mesurée remplace la durée affichée. Une prévision seule ne produit aucune durée mesurée. Les tarifs courants s’appliquent aux estimations du journal. Les impressions avec stock conservent leurs tarifs enregistrés. Les sous-totaux incomplets sont signalés.
+
+Une instance réservée au propriétaire peut recevoir un petit CSV initial dans le paramètre serveur privé `STRATE_JOURNAL_CSV`. Le serveur prépare les lignes après le contrôle d’accès. Une première sauvegarde conserve le journal et son marqueur d’initialisation dans la même révision que le reste de la base. Retirer le paramètre après vérification de cette révision. Ne jamais déposer le fichier, le contenu de ce paramètre ou une sauvegarde dans Git.
+
 ## Suivi Bambu Lab
 
 L’[agent Windows](bridge/Lire-moi.md) est facultatif. Il utilise Python 3.10 ou plus et le certificat fourni par Bambu Studio pour écouter les rapports MQTT locaux en lecture seule. La disponibilité des états dépend de l’imprimante et du micrologiciel. Le navigateur peut suivre le fichier choisi depuis Chrome ou Edge, ou importer un relevé ponctuel. Le code LAN reste sur le PC.

@@ -1,3 +1,5 @@
+import { conflictsWithJournal } from "./journal.js";
+
 // Grams, seconds, kWh and euros. Empty fields must stay unknown.
 const round = value => Math.round((value + Number.EPSILON) * 1e6) / 1e6;
 const id = () => crypto.randomUUID();
@@ -145,7 +147,9 @@ export function removePrint(db, editId) {
 export function storePrint(db, form, editId, job) {
   const prev = db.prints.find(p => p.id === editId);
   required(!editId || prev, "Impression introuvable.");
-  required(!job?.id || !db.prints.some(p => p.jobId === job.id && p.id !== editId), "Ce relevé a déjà été enregistré.");
+  const jobId = prev?.jobId || job?.id || form.jobId || null;
+  required(!jobId || !db.prints.some(p => p.jobId === jobId && p.id !== editId), "Ce relevé a déjà été enregistré.");
+  required(!jobId || !db.journal?.some(r => r.jobId === jobId), "Ce relevé figure déjà dans le journal.");
   checkDate(form.date);
   const qty = inputNumber(form.qty, true);
   required(Number.isSafeInteger(qty) && qty > 0, "Le nombre de pièces doit être un entier positif.");
@@ -168,10 +172,13 @@ export function storePrint(db, form, editId, job) {
   const meta = version.meta || {};
   const same = prev && prev.modelId === model.id && prev.versionId === version.id;
   const next = {
-    ...prev, ...details, id: prev?.id ?? id(), jobId: prev?.jobId ?? job?.id ?? null,
+    ...prev, ...details, id: prev?.id ?? id(), jobId,
     modelId: model.id, versionId: version.id, status: form.status, qty, date: form.date,
+    time: form.time ?? prev?.time ?? "", machine: form.machine?.trim() ?? prev?.machine ?? "",
+    plate: form.plate?.trim() ?? prev?.plate ?? "", title: prev?.title || job?.name || "",
     createdAt: prev?.createdAt ?? now(), updatedAt: now(), note: form.note?.trim() || "",
     estimatedS: same ? prev.estimatedS : num(meta.s), estimatedG: same ? prev.estimatedG : num(meta.g)
   };
+  required(!conflictsWithJournal(db, next, model.name), "Cette tâche figure déjà dans le journal.");
   return changePrint(db, prev, next);
 }

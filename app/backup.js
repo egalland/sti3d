@@ -1,3 +1,5 @@
+import { checkEntry } from "./journal.js";
+
 // .strate v1 = magic[8] + version:u32le + JSON length:u32le + SHA256(JSON)[32]
 // followed by UTF-8 JSON and the original, uncompressed files. Offsets start
 // after JSON. Binary content appears once per hash, even for shared previews.
@@ -74,6 +76,7 @@ function inspectDatabase(db) {
     check(versions.get(p.modelId)?.has(p.versionId), "Impression sans version correspondante.");
     check(validDate(p.date) && ["success", "failed", "cancelled"].includes(p.status) &&
       Number.isSafeInteger(p.qty) && p.qty > 0, "Impression invalide.");
+    for (const field of ["time", "machine", "plate", "title"]) check(p[field] == null || typeof p[field] === "string");
     if (p.jobId != null) {
       check(!jobIds.has(p.jobId), "Relevé d’impression en double.");
       jobIds.add(p.jobId);
@@ -86,6 +89,23 @@ function inspectDatabase(db) {
       check(plain(a) && (!a.spoolId || spoolIds.has(a.spoolId)) &&
         Number.isFinite(a.g) && a.g >= 0, "Consommation de bobine invalide.");
     }
+  }
+  if (db.journalInitialized != null) check(typeof db.journalInitialized === "boolean");
+  unique(db.journal ?? [], "journal");
+  for (const row of db.journal ?? []) {
+    checkEntry(row);
+    check(row.origin !== "catalog" && !row.pending && (!row.modelId || versions.has(row.modelId)), "Lien de journal invalide.");
+    if (row.jobId) {
+      check(!jobIds.has(row.jobId), "Relevé d’impression en double.");
+      jobIds.add(row.jobId);
+    }
+  }
+  for (const list of [db.observations ?? [], db.live?.jobs ?? []]) {
+    unique(list, "relevés");
+    for (const j of list) check(/^[0-9a-f]{32}$/i.test(j.id) && typeof j.name === "string" &&
+      Number.isFinite(Date.parse(j.firstSeen)) && Number.isFinite(Date.parse(j.lastSeen)) &&
+      Date.parse(j.lastSeen) >= Date.parse(j.firstSeen) && Number.isFinite(j.observedMin) && j.observedMin >= 0,
+      "Relevé d’impression incorrect.");
   }
   for (const s of db.spools) {
     check(text(s.material) && text(s.brand) && Number.isFinite(s.total) && s.total > 0 &&

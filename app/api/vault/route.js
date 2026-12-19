@@ -1,5 +1,6 @@
 import {env} from "cloudflare:workers";
 import {validate} from "../../backup";
+import {initializeJournal} from "../../journal.js";
 import {denied,headers,json} from "../access";
 export const dynamic = "force-dynamic";
 export async function GET(request){
@@ -12,11 +13,17 @@ export async function GET(request){
   const last = query.has("rev")
     ? await env.DB.prepare("SELECT * FROM snapshots WHERE rev=?").bind(Number(query.get("rev"))).first()
     : await env.DB.prepare("SELECT * FROM snapshots ORDER BY rev DESC LIMIT 1").first();
-  if(!last)return query.has("rev")?json({error:"Version introuvable."},404):json({rev:0});
+  if(!last){
+    if(query.has("rev"))return json({error:"Version introuvable."},404);
+    if(query.get("after")==="0")return new Response(null,{status:204,headers});
+    // On the first visit the file catalogue is loaded separately in the client.
+    return json({rev:0,initial:initializeJournal({},env.STRATE_JOURNAL_CSV)});
+  }
   if(query.get("after")===String(last.rev))return new Response(null,{status:204,headers});
   const body=await env.BUCKET.get(last.object);
   if(!body)return json({error:"Sauvegarde introuvable."},503);
-  return json({rev:last.rev,db:await body.json()});
+  const db=await body.json();
+  return json({rev:last.rev,db:query.has("rev")?db:initializeJournal(db,env.STRATE_JOURNAL_CSV)});
 }
 export async function POST(request){
   const guard=denied(request);if(guard)return guard;

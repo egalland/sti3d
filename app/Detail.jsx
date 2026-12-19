@@ -2,6 +2,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Box,Plus,Minus,Maximize2,Minimize2,RotateCcw,Download,FileDown,Heart,Camera,Trash2,Check,Image,ExternalLink,LoaderCircle,Pencil,Printer,FolderOpen,Layers3} from 'lucide-react'
 import {version,Status,Render} from './Collection'
+import {labels,clock,figure} from './journal.js'
 import {states,sources,categories,fmt,weight,unit,duration,money,fileUrl,history,read,download,storeFile,price,shortDate} from './data'
 import {statusLabel} from './stock'
 const dimensions=values=>values?.length?values.map(n=>fmt(n,2)).join(' × ')+' mm':'—'
@@ -116,12 +117,14 @@ function Edit({model:m,v,db,update,notify,done}){
     </div></details><button className="btn primary">Enregistrer la fiche</button>
   </form>
 }
-export default function Detail({db,model:m,initial,update,openImport,notify,record}){
+export default function Detail({db,model:m,initial,update,openImport,notify,record,editJournal}){
   const [selected,choose]=useState(version(m).id),[tab,setTab]=useState(initial&&initial!=='3d'?initial:'Détails')
   const [busy,wait]=useState(false),[photo,setPhoto]=useState(null)
   const v=m.versions.find(x=>x.id===selected)||version(m)
   const prints=db.prints.filter(p=>p.modelId===m.id).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt))
-  const qty=prints.reduce((r,p)=>r+(p.status==='success'?p.qty:0),0)
+  const journal=(db.journal||[]).filter(j=>j.modelId===m.id).sort((a,b)=>b.date.localeCompare(a.date))
+  const qty=[...prints,...journal].reduce((r,p)=>r+(p.status==='success'?(p.qty||0):0),0)
+  const incomplete=journal.some(j=>j.status==='success'&&j.qty==null)
   async function doFile(fn){wait(true);try{await fn()}catch(e){notify(e.message)}finally{wait(false)}}
   async function addPhotos(files){
     const photos=m.photos.slice()
@@ -148,7 +151,7 @@ export default function Detail({db,model:m,initial,update,openImport,notify,reco
       <div className="eyebrow">{m.category} · {m.source}</div>
       <div className="inline"><h2>{m.name}</h2><button className={'heart '+(m.favorite?'loved':'')} title="Favori" onClick={()=>update({...m,favorite:!m.favorite})}><Heart size={20} fill={m.favorite?'currentColor':'none'}/></button></div>
       <div className="inline infoStatus"><label><Status value={m.status}/><select aria-label="Changer le statut" value={m.status} onChange={e=>{const status=e.target.value;update(history({...m,status},'Statut · '+states[status]))}}>{Object.entries(states).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></label>
-        <span className="note">{qty} exemplaire{qty!==1?'s':''} réussi{qty!==1?'s':''}</span></div>
+        <span className="note">{incomplete&&!qty?'Quantité inconnue':qty+' exemplaire'+(qty===1?'':'s')+' réussi'+(qty===1?'':'s')+(incomplete?' · partiel':'')}</span></div>
       <button className="btn primary" onClick={()=>record(m.id,v.id)}><Printer size={18}/>Enregistrer une impression</button>
       <div className="tabs">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div>
       {tab==='Détails'&&<>{m.note&&<p className="modelNote">{m.note}</p>}<Overview v={v} db={db} prints={prints}/></>}
@@ -160,7 +163,11 @@ export default function Detail({db,model:m,initial,update,openImport,notify,reco
       </div>}
       {tab==='Versions'&&<Versions model={m} v={v} db={db} choose={choose}/>}
       {tab==='Historique'&&<div className="stack">
-        <h3>Impressions</h3>{!prints.length&&<p className="note">Aucune impression confirmée.</p>}
+        {journal.length>0&&<><h3>Journal</h3>{journal.map(j=><details key={j.id}>
+          <summary>{shortDate(j.date)} {j.time} · {labels[j.status]} · {j.title}</summary>
+          <Facts pairs={[[ 'Plateau',j.plate||'—'],['Exemplaires',j.qty],['Durée affichée',j.display||'—'],['Durée mesurée',clock(j.s)],['Poids mesuré',weight(j.g)],['Coût complet estimé',money(figure(j,db.settings).cost)]]}/>
+          <button className="btn small" onClick={()=>editJournal(j)}><Pencil size={14}/>Corriger</button></details>)}</>}
+        <h3>Impressions avec version</h3>{!prints.length&&<p className="note">Aucune impression confirmée.</p>}
         {prints.map(p=><details key={p.id}><summary>{shortDate(p.date)} · {statusLabel[p.status]} · {duration(p.s)}</summary>
           <Facts pairs={[[ 'Version',m.versions.find(x=>x.id===p.versionId)?.label],['Exemplaires',p.qty],['Filament',weight(p.g)],['Longueur',unit(p.m,'m',3)],['Énergie mesurée',unit(p.kwh,'kWh',3)],['Déchets',decimal(p.waste)],['Supports',decimal(p.supports)],['Purges',decimal(p.purge)],[p.costEstimated?'Coût estimé':'Coût calculé',money(p.cost)]]}/>
           {p.allocations?.map((a,i)=><p key={i} className="note">{[a.brand,a.material,a.colorName||a.color,weight(a.g)].filter(Boolean).join(' · ')}</p>)}

@@ -5,16 +5,18 @@ import Collection,{Spool,version} from './Collection'
 import {loadDb,persist,history,defaults} from './data'
 import {Stock,Record} from './Stock.jsx'
 import Stats from './Stats'
+import Journal,{JournalEdit,JournalImport} from './Journal.jsx'
+import {remember} from './journal.js'
 import Profit from './Profit.jsx'
 import {mountBridge} from './bridge'
 import Detail from './Detail'
 import {Import,Preferences} from './Manage'
 
-const pages=[['collection','Collection',Box],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Rentabilité',Calculator]]
+const pages=[['collection','Collection',Box],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Rentabilité',Calculator]]
 function PrinterPanel({db,onSnapshot,onRecord}){
   const mount=useRef(null)
   const actions=useRef();actions.current={onSnapshot,onRecord}
-  useEffect(()=>mountBridge(mount.current,{saved:db.live,onSnapshot:d=>actions.current.onSnapshot(d),onRecord:j=>actions.current.onRecord(j),recordedIds:db.prints.map(p=>p.jobId).filter(Boolean)}),[])
+  useEffect(()=>mountBridge(mount.current,{saved:db.live,onSnapshot:d=>actions.current.onSnapshot(d),onRecord:j=>actions.current.onRecord(j),recordedIds:[...db.prints,...(db.journal||[])].map(p=>p.jobId).filter(Boolean)}),[])
   return <div ref={mount}/>
 }
 function Modal({wide,close,children}){
@@ -85,7 +87,9 @@ export default function Studio(){
   const openImport=(modelId,files)=>setModal({kind:'import',modelId,files})
   const record=(modelId,versionId,editId,job)=>setModal({kind:'record',modelId,versionId,editId,job})
   const settings=()=>setModal({kind:'settings'})
-  const ctx={db,save,notify,update,close,openModel,openImport,record}
+  const editJournal=row=>setModal({kind:'entry',row})
+  const importJournal=file=>setModal({kind:'csv',file})
+  const ctx={db,save,notify,update,close,openModel,openImport,record,editJournal,importJournal}
   const low=db?.spools.filter(s=>!s.archived&&s.remaining<=db.settings.low).length||0
   useEffect(()=>{
     const over=e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()}
@@ -94,7 +98,11 @@ export default function Studio(){
     function drop(e){
       if(!e.dataTransfer?.files.length)return
       e.preventDefault();dragDepth.current=0;setDrag(false)
-      if(db&&!modal)openImport(null,[...e.dataTransfer.files])
+      if(db&&!modal){
+        const files=[...e.dataTransfer.files]
+        if(files.length===1 && /\.csv$/i.test(files[0].name))importJournal(files[0])
+        else openImport(null,files)
+      }
     }
     const events={dragenter:enter,dragleave:leave,dragover:over,drop}
     for(const [name,fn] of Object.entries(events))window.addEventListener(name,fn)
@@ -116,16 +124,19 @@ export default function Studio(){
       {offline&&<div className="warning"><CloudOff size={17}/>Synchronisation interrompue.<button className="btn" onClick={()=>refresh(true)}>Recharger</button></div>}
       {page!=='collection'&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
       {page==='collection'&&<Collection {...ctx} ui={ui} setUI={setUI}/>}
+      {page==='journal'&&<Journal {...ctx} settings={settings}/>}
       {page==='stats'&&<Stats db={db} openModel={openModel} onRecord={()=>record()} onSettings={settings}/>}
       {page==='stock'&&<Stock {...ctx}/>}
       {page==='profit'&&<Profit {...ctx}/>}
-      {page==='printer'&&<PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save({...db,live}))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/>}
+      {page==='printer'&&<PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save(remember(db,live)))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/>}
       <footer><span><Layers3 size={15}/> Strate 3D</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
     </main>
     {modal&&<Modal key={modal.kind} close={close} wide={modal.kind==='detail'}>
       {modal.kind==='detail'&&<Detail {...ctx} model={db.models.find(m=>m.id===modal.id)} initial={modal.tab}/>}
       {modal.kind==='import'&&<Import {...ctx} target={modal.modelId} files={modal.files} onDone={()=>{setUI(u=>({...u,q:'',favorites:false,category:'',status:'',source:'',material:'',tag:''}));location.hash='collection';close()}}/>}
       {modal.kind==='settings'&&<Preferences {...ctx} rev={doc.rev}/>}
+      {modal.kind==='entry'&&<JournalEdit {...ctx} row={modal.row}/>}
+      {modal.kind==='csv'&&<JournalImport {...ctx} file={modal.file}/>}
       {modal.kind==='record'&&<Record {...ctx} {...modal}/>}
     </Modal>}
     {drag&&<div className="shade drop"><Upload size={44}/>Dépose tes fichiers ici</div>}

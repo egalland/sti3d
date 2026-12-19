@@ -1,3 +1,5 @@
+import { attempts, figure, isDone } from "./journal.js";
+
 // Dates are civil days in the workshop. UTC arithmetic here avoids shifting a
 // printed date when the collection is opened in another time zone.
 const DAY = 86400000;
@@ -12,7 +14,7 @@ export const offsetDate = (day, distance) => dateOnly(Date.parse(day) + distance
 const monday = day => offsetDate(day, -(new Date(day).getUTCDay() + 6) % 7);
 const midnight = day => Date.parse(day) - Number(hourParis.format(new Date(day))) * 3600000;
 const countBy = (list, test) => list.reduce((n, item) => n + Number(test(item)), 0);
-const completed = job => ["success", "failed", "cancelled"].includes(job.status);
+
 
 export function sumField(jobs, key) {
   let total = 0, count = 0;
@@ -26,18 +28,19 @@ export function sumField(jobs, key) {
 
 export function production(db, today = parisDate()) {
   const since = validDate(db.settings?.since) && db.settings.since <= today ? db.settings.since : null;
-  const jobs = (db.prints ?? []).filter(job =>
-    completed(job) && validDate(job.date) && job.date <= today && (!since || job.date >= since)
-  ).sort((a, b) => b.date.localeCompare(a.date));
+  const jobs = attempts(db).filter(job =>
+    isDone(job) && validDate(job.date) && job.date <= today && (!since || job.date >= since)
+  ).map(job => figure(job, db.settings));
   const models = new Map(db.models.map(m => [m.id, m]));
   const totals = new Map();
   const byDay = new Map();
   const pairs = [];
-  let pieces = 0;
+  let pieces = 0, quantities = 0;
   for (const job of jobs) {
     const model = models.get(job.modelId);
-    const entry = totals.get(job.modelId) || {
-      id: job.modelId, name: model?.name || "Modèle non renseigné", pieces: 0, cost: 0, priced: 0, count: 0,
+    const group = job.modelId || "external:" + job.title;
+    const entry = totals.get(group) || {
+      id: group, name: model?.name || job.title || "Modèle non renseigné", pieces: 0, cost: 0, priced: 0, count: 0,
     };
     entry.count++;
     if (known(job.cost)) {
@@ -45,14 +48,15 @@ export function production(db, today = parisDate()) {
       entry.priced++;
     }
     if (job.status === "success") {
-      const qty = Number.isInteger(job.qty) && job.qty > 0 ? job.qty : 1;
+      const qty = Number.isInteger(job.qty) && job.qty > 0 ? job.qty : 0;
+      if (qty) quantities++;
       pieces += qty;
       entry.pieces += qty;
       // Only compare completed runs against their saved estimate. A cancelled
       // run would artificially lower the measured production time.
       if (known(job.s) && known(job.estimatedS) && job.estimatedS > 0) pairs.push(job);
     }
-    totals.set(job.modelId, entry);
+    totals.set(group, entry);
     if (!byDay.has(job.date)) byDay.set(job.date, []);
     byDay.get(job.date).push(job);
   }
@@ -68,7 +72,8 @@ export function production(db, today = parisDate()) {
   const capacity = since ? (midnight(offsetDate(today, 1)) - midnight(since)) / 1000 : null;
   const ranked = [...totals.values()];
   return {
-    today, since, models, jobs, byDay, pieces, success, failed, cancelled,
+    today, since, models, jobs, byDay, pieces, quantities, success, failed, cancelled,
+    elapsed: sumField(jobs, "elapsed"), displayed: sumField(jobs.filter(j => !known(j.s)), "displayedS"),
     seconds, grams, energy, projected, cost, pairs, capacity,
     estimated: sumField(pairs, "estimatedS").total,
     observed: sumField(pairs, "s").total,

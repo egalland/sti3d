@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, X, Archive, ArchiveRestore, Pencil, CircleAlert, Check, Trash2, History, PackagePlus } from "lucide-react";
 import { today, num, statusLabel, storeSpool, evaluate, storePrint, removePrint } from "./stock.js";
+import { attempts, localTime } from "./journal.js";
 import "./stock.css";
 
 const format = (n, digits = 2) => n == null ? "—" : n.toLocaleString("fr-FR", { maximumFractionDigits: digits });
@@ -197,9 +198,11 @@ function initialForm(db, modelId, versionId, job, prev) {
   return {
     ...prev, modelId: model?.id ?? (job || !db.models.length ? "" : "?"),
     versionId: prev?.versionId || versionId || model?.versions[0]?.id || "",
-    date: prev?.date || asDate(job?.lastSeen), name: job?.name || "",
-    status: prev?.status ?? (job?.state === "CANCELLED" ? "cancelled" : job?.state === "FAILED" ? "failed" : "success"),
-    qty: prev?.qty ?? 1, rows,
+    date: prev?.date || asDate(job?.firstSeen || job?.lastSeen), name: job?.name || "",
+    time: prev?.time ?? (job?.firstSeen ? localTime(job.firstSeen) : ""),
+    machine: prev?.machine || "", plate: prev?.plate || "",
+    status: prev?.status ?? (job?.state === "CANCELLED" ? "cancelled" : job?.state === "FAILED" ? "failed" : job && job.state !== "FINISH" ? "" : "success"),
+    qty: prev?.qty ?? (job ? "" : 1), rows,
     hours: s == null ? "" : Math.floor(s / 3600),
     minutes: s == null ? "" : Math.floor(s / 60) % 60,
     seconds: s == null ? "" : s % 60
@@ -217,7 +220,8 @@ export function Record({ db, save, notify, close, modelId, versionId, job, editI
   const { busy, error, setError, commit } = useStore(save, notify);
   const model = db.models.find(m => m.id === form.modelId);
   const meta = model?.versions.find(v => v.id === form.versionId)?.meta;
-  const duplicate = job?.id && db.prints.some(p => p.jobId === job.id && p.id !== editId);
+  const observations = React.useMemo(() => attempts(db).filter(j => j.pending), [db]);
+  const duplicate = job?.id && [...db.prints, ...(db.journal ?? [])].some(p => p.jobId === job.id && p.id !== editId);
   const update = fields => {
     setError("");
     setDeleting(false);
@@ -241,6 +245,12 @@ export function Record({ db, save, notify, close, modelId, versionId, job, editI
     <h2>{prev ? "Modifier l’impression" : "Enregistrer une impression"}</h2>
     {job && <p className="st-hint">Relevé de l’imprimante · {job.name || "Sans titre"}. Vérifie le modèle et les mesures avant de confirmer.</p>}
     <Notice>{duplicate && "Cette impression a déjà été importée."}</Notice>
+    {!job && !prev?.jobId && observations.length > 0 && <Field label="Associer un relevé local">
+      <select value={form.jobId || ""} onChange={e => update({jobId:e.target.value})}>
+        <option value="">Aucun</option>
+        {observations.map(r => <option key={r.jobId} value={r.jobId}>{day(r.date)} · {r.time} · {r.title}</option>)}
+      </select>
+    </Field>}
     <div className="st-grid st-pair">
       <Field label="Modèle">
         <select value={form.modelId} onChange={event => {
@@ -260,7 +270,11 @@ export function Record({ db, save, notify, close, modelId, versionId, job, editI
     </div>
     <div className="st-grid st-trio">
       <Input label="Date d’impression" type="date" required max={today()} {...control("date")}/>
-      <Field label="Résultat"><select value={form.status} onChange={e => update({status:e.target.value})}>
+      <Input label="Heure (Paris)" type="time" {...control("time")}/>
+      <Input label="Repère machine" type="text" {...control("machine")}/>
+      <Input label="Plateau" type="text" {...control("plate")}/>
+      <Field label="Résultat"><select required value={form.status} onChange={e => update({status:e.target.value})}>
+        {!form.status && <option value="">Choisir le résultat</option>}
         {Object.entries(statusLabel).map(([v,label]) => <option key={v} value={v}>{label}</option>)}
       </select></Field>
       <Input label={form.status === "success" ? "Pièces réussies" : "Pièces lancées"} min="1" step="1" required {...control("qty")}/>
