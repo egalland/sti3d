@@ -1,0 +1,33 @@
+name: Vérification de Strate 3D
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verification.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Tester le lecteur de rapports hors ligne
+        run: python3 -m unittest discover -s bridge
+      - name: Installer les dépendances verrouillées
+        run: npm ci
+      - name: Tester la géométrie, les sauvegardes et les calculs
+        run: npm test
+      - name: Compiler avec un catalogue vide
+        run: npm run build
