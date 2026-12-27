@@ -13,11 +13,19 @@ Pour une instance Sites dont l’accès est réservé au propriétaire, exécute
 
 ## Préparation autonome
 
-Mettre à jour ensemble `relais.py`, `service.py` et `preparation.py` après arrêt du relais. Conserver les identifiants locaux. Installer Bambu Studio avec les profils X2D dans son dossier standard. Une ancienne version du relais laisse les préparations en attente.
+Mettre à jour ensemble `relais.py`, `service.py`, `preparation.py` et `studio.py` après arrêt du relais. Conserver les identifiants locaux. Installer Bambu Studio avec les profils X2D dans son dossier standard. Une ancienne version du relais ne propose pas l’ouverture du plateau.
 
 1. Dans **File**, choisir le plateau. Nommer les plateaux multiples P1, P2, etc. Le relais cherche le projet modifiable dans la collection associée ou directement dans `Téléchargements` et `Documents\Strate 3D\Sources`, sans parcourir les sous-dossiers.
 2. Si nécessaire, utiliser **Joindre un 3MF** avant **Préparer et trancher**. La pièce jointe est conservée sur le site privé, dans la limite de 90 Mio. Le relais vérifie l’empreinte du fichier. Sans pièce jointe ni fichier de collection correspondant, la recherche reste locale.
 3. Lire le résultat sous **Contrôle Codex**. Bambu Studio utilise les profils génériques X2D PLA ou PETG pour la simulation monocolore. Un succès indique le temps, le poids et le nom du projet dans `Documents\Strate 3D\Preparations`. Seuls le contexte de la fiche et le compte rendu sont transmis à Codex. Aucun modèle 3D ne lui est envoyé.
 4. Ouvrir la copie dans Studio et contrôler le profil réel, la buse de 0,4 mm, la plaque PEI texturée et la bobine proposée. Pour les réglages non pris en charge, les pauses, les changements de couleur ou les avertissements, se reporter au projet original. Le lancement reste séparé.
+
+## Du compte rendu à Bambu Studio
+
+Le bouton **Lancer l’impression** ouvre le dernier tranchage validé de la fiche dans la session Windows du relais. Il fonctionne aussi depuis un autre appareil connecté au site. Seul Bambu Studio envoie le travail à la machine après vérification de l’affectation du filament et confirmation de l’opérateur. Garder la connexion habituelle à Bambu Handy.
+
+Le dossier local `Plateaux` conserve les 24 derniers tranchages disponibles sous forme de fichiers `.gcode.3mf`. Le relais vérifie que le G-code est identique à celui du tranchage, puis protège les références et les empreintes avec Windows. Il refuse les fichiers modifiés et les demandes périmées. Le site transmet la référence du compte rendu. Il ne peut choisir ni un chemin ni une commande. Aucun quota Codex n’est utilisé pour ouvrir Studio.
+
+La demande d’ouverture attend au plus 30 secondes avant sa prise en charge. Si le PC est éteint ou que le relais redémarre, revenir sur la fiche après reconnexion. Pour les anciennes préparations dépourvues de copie locale, refaire le tranchage.
 
 Ne pas publier le dossier de fonctionnement, les résultats ou les paramètres du serveur.

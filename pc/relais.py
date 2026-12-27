@@ -16,6 +16,7 @@ from urllib import request, error
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import service
 import preparation
+import studio
 
 SITE = 'https://strate.example.invalid'
 BASE = Path(os.environ["LOCALAPPDATA"]) / "Strate3D" / "Codex"
@@ -24,6 +25,7 @@ RESULT = BASE / "envoi.dpapi"
 STOP = BASE / "arreter"
 STATUS = BASE / "etat.json"
 WORK = BASE / "session"
+PLATES = BASE / "Plateaux"
 MESSAGES = {
     'prepare': 'Donne une synthèse pratique en trois phrases à partir du compte rendu local fourni dans preparation. Le tranchage est une simulation. Conserve les contraintes du fichier et sépare toujours la bobine proposée de celle réellement montée. Ne suggère jamais le lancement et ne transforme pas un blocage en réussite.',
     'check': 'Contrôle matière, couleur, bobine et emplacement, poids, profil X2D, échelle, plaque, pauses et première couche. Commence par le filament à installer et signale les incertitudes bloquantes.',
@@ -147,7 +149,12 @@ def source_file(job):
 def heartbeat(exe,busy=False,claim=False,active=None):
     telemetry,live=collect_live()
     lease={k:active[k] for k in ('id','lease')} if active else None
-    return post(dict(op='poll' if claim else 'status',installed=bool(exe),prepare=1,active=lease,busy=busy,telemetry=telemetry,live=live)).get('job')
+    try:
+        cache=studio.available(PLATES,protect)
+    except Exception:
+        cache=None
+    return post(dict(op='poll' if claim else 'status',installed=bool(exe),prepare=1,studio=cache,
+                     active=lease,busy=busy,telemetry=telemetry,live=live)).get('job')
 
 def prompt_for(job):
     payload=job['payload']
@@ -218,6 +225,8 @@ def codex(job,exe):
     return False,'Aucune réponse exploitable. '+why,usage
 
 def process_job(job,exe):
+    if job['kind']=='studio':
+        return studio.open_plate(job,PLATES,protect)
     if job['kind']!='prepare':
         return codex(job,exe)
     def pulse():
@@ -225,7 +234,9 @@ def process_job(job,exe):
             heartbeat(exe,True,active=job)
         except (OSError,ValueError):
             pass
-    sliced,report=preparation.prepare(job,source_file,pulse)
+    def retain(source,plate,report):
+        studio.retain(source,plate,report,PLATES,protect)
+    sliced,report=preparation.prepare(job,source_file,pulse,retain)
     job['payload']['preparation']=report
     pulse()
     try:
@@ -293,7 +304,7 @@ def serve(once):
                 print('Aucune analyse en attente')
                 return 0
             delay=4
-            wait=1 if job else (9 if collector()=='listening' else 20)
+            wait=1 if job else (6 if collector()=='listening' else 14)
         except Exception as e:
             code=getattr(e,'code',None)
             state('reconnexion',erreur=type(e).__name__,http=code)

@@ -344,7 +344,7 @@ def inspect_result(folder,stats,plate,settings,count):
         require(math.isfinite(grams) and math.isfinite(seconds) and grams>0 and seconds>0,warning)
         return grams,seconds,meta(p,'support_used')=='true'
 
-def work(job,fetch,pulse,destination=DEST,roots=None):
+def work(job,fetch,pulse,destination=DEST,roots=None,retain=None):
     data=job['payload']
     plan=data['plan']
     require(job.get('kind')=='prepare' and plan.get('stage') in ('todo','ready'),'Cette étape est indisponible pour le plateau.')
@@ -377,6 +377,12 @@ def work(job,fetch,pulse,destination=DEST,roots=None):
         require(not out.is_symlink() and not getattr(out,'is_junction',lambda:False)())
         with (out/name).open('xb') as f:
             f.write(project.read_bytes())
+        cached=''
+        if retain:
+            try:
+                retain(folder/'controle.3mf',plate,job['id'])
+            except Exception:
+                cached='\nCopie tranchée indisponible. Ouvre le projet modifiable dans Bambu Studio.'
         minutes=round(seconds/60)
         detail=(f'Tranchage vérifié · P{plate} · {count} objet(s) · {grams:.2f} g · {minutes//60} h {minutes%60:02d}\n'
                 f'{origin}. X2D 0,4 mm · PEI texturé · couche {settings["layer_height"]} mm · remplissage {settings["sparse_infill_density"]} · supports {"oui" if supports else "non"}.\n'
@@ -384,11 +390,11 @@ def work(job,fetch,pulse,destination=DEST,roots=None):
                 'Aucun envoi. Vérifie le profil, la plaque et la bobine avant impression.')
         if choice and choice.get('remaining') is not None and choice['remaining']<grams:
             detail+='\nStock insuffisant après tranchage. Prévoir une autre bobine.'
-        return detail
+        return detail+cached
 
-def prepare(job,fetch,pulse):
+def prepare(job,fetch,pulse,retain=None):
     try:
-        return True,work(job,fetch,pulse)
+        return True,work(job,fetch,pulse,retain=retain)
     except Review as e:
         return False,BLOCK+' · '+str(e)
     except Exception:

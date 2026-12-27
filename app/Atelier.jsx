@@ -58,6 +58,12 @@ export default function Atelier({planning,consume,...props}){
  const active=plans.filter(p=>group(p)==='active'),list=plans.filter(p=>group(p)===tab&&[p.name,p.part,p.filament,p.slot].join(' ').toLowerCase().includes(filter.trim().toLowerCase()))
  const p=list.find(p=>p.id===selected)||list.find(p=>p.stage==='todo')||list[0]
  const outstanding=runs.filter(r=>['waiting','running'].includes(r.state)).length
+ const opening=runs.some(r=>r.kind==='studio'&&['waiting','running'].includes(r.state))
+ useEffect(()=>{
+  if(!opening)return
+  const id=setInterval(()=>{if(!document.hidden&&!working.current)refresh()},2000)
+  return ()=>clearInterval(id)
+ },[opening])
  const est=active.filter(p=>!['verify','printing'].includes(p.stage)&&p.seconds)
  function select(id,run=''){pick(id);mark(run);zoom(true);if(matchMedia('(max-width: 820px)').matches)requestAnimationFrame(()=>panel.current?.scrollIntoView({block:'start'}))}
  function change(k){show(k);pick('');mark('');search('');zoom(false)}
@@ -70,7 +76,7 @@ export default function Atelier({planning,consume,...props}){
    if(form){edit(null);change(group(payload.plan||payload.plans[0]));select(result.ids?.[0]||payload.id)}
    else if(payload.plan&&group(payload.plan)!==tab){zoom(false);pick('');mark('')}
    else{pick(id);mark('')}
-   notify(({ask:online?(payload.kind==='prepare'?'Préparation envoyée au PC':'Contrôle demandé à Codex'):'Demande enregistrée pour le retour du PC',edit:'Fiche mise à jour',add:'Ajouté à la file',cancel:'Contrôle annulé',front:'Plateau en tête de file'})[payload.op])
+   notify(({studio:'Ouverture de Bambu Studio demandée sur le PC',ask:online?(payload.kind==='prepare'?'Préparation envoyée au PC':'Contrôle demandé à Codex'):'Demande enregistrée pour le retour du PC',edit:'Fiche mise à jour',add:'Ajouté à la file',cancel:'Contrôle annulé',front:'Plateau en tête de file'})[payload.op])
    return true
   }catch(e){await refresh();if(form)throw e;notify(e.message);return false}
   finally{lock(false);working.current=false}
@@ -92,7 +98,7 @@ export default function Atelier({planning,consume,...props}){
   <div className="at-tabs">
    {[['active','En file'],['done','Terminés'],['archived','Archives'],['usage','Bilan IA']].map(([k,t])=><button key={k} aria-pressed={tab===k} onClick={()=>change(k)}>{k==='usage'&&<ChartNoAxesColumn size={17}/>}{t}{k!=='usage'&&<span>{plans.filter(p=>group(p)===k).length}</span>}</button>)}
   </div>
-  {tab==='usage'?<Usage {...data} jump={r=>{const dest=plans.find(p=>p.id===r.item);if(dest){change(group(dest));select(r.item,r.id)}}}/>:<div className={'at-grid '+(detail&&p?'at-detail':'')}>
+  {tab==='usage'?<Usage {...data} runs={runs.filter(r=>r.kind!=='studio')} jump={r=>{const dest=plans.find(p=>p.id===r.item);if(dest){change(group(dest));select(r.item,r.id)}}}/>:<div className={'at-grid '+(detail&&p?'at-detail':'')}>
    <div className="at-panel at-list">
     <div className="at-row at-count"><h3>{tab==='active'?'Plateaux':'Historique'}</h3>
      {tab==='active'&&est.length>0&&<small title="Somme des durées renseignées pour les plateaux à préparer et prêts"><Clock3 size={14}/> Estimation · {duration(est.reduce((n,x)=>n+x.seconds,0))}</small>}
@@ -109,7 +115,7 @@ export default function Atelier({planning,consume,...props}){
     })}
     {!list.length&&<div className="at-empty"><Layers3/><h3>{filter?'Aucun résultat':'Aucun plateau'}</h3>{filter?<button className="at-link" onClick={()=>search('')}>Effacer la recherche</button>:tab==='active'&&<button className="at-link" onClick={()=>edit([blank()])}>Ajouter un premier plateau</button>}</div>}
    </div>
-   {p?<div className="at-right" ref={panel}><button className="at-back btn small" onClick={()=>{zoom(false);window.scrollTo(0,0)}}><ArrowLeft size={14}/>Tous les plateaux</button><Focus key={p.id} {...props} {...{p,runs,pc,online,doIt,busy,highlight}} edit={()=>edit([p])} first={active[0]?.id===p.id}/></div>:<div className="at-panel at-empty at-help"><Sparkles size={32}/><h2>De la pièce au montage</h2><p>Ajoute un modèle depuis ta collection ou un fichier 3MF. Choisis ensuite un plateau pour préparer le filament, affiner la qualité ou demander les étapes de finition à Codex.</p></div>}
+   {p?<div className="at-right" ref={panel}><button className="at-back btn small" onClick={()=>{zoom(false);window.scrollTo(0,0)}}><ArrowLeft size={14}/>Tous les plateaux</button><Focus key={p.id} {...props} {...{p,runs,pc,online,doIt,busy,highlight,now:data.now}} edit={()=>edit([p])} first={active[0]?.id===p.id}/></div>:<div className="at-panel at-empty at-help"><Sparkles size={32}/><h2>De la pièce au montage</h2><p>Ajoute un modèle depuis ta collection ou un fichier 3MF. Choisis ensuite un plateau pour préparer le filament, affiner la qualité ou demander les étapes de finition à Codex.</p></div>}
   </div>}
   </>}
   {modal&&<AtelierEditor initial={modal} db={props.db} busy={busy} close={()=>edit(null)} submit={payload=>doIt(payload,'',true)}/>}

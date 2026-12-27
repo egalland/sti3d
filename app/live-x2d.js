@@ -41,7 +41,12 @@ export function relayInfo(req,now){
  let telemetry=Object.hasOwn(connections,req.telemetry)?req.telemetry:'unknown'
  const live=telemetry==='listening'?liveFields(req.live,now):null
  if(!live&&telemetry==='listening')telemetry='waiting'
- return {installed:req.installed===true,busy:req.busy===true,prepare:req.prepare===1,telemetry,live}
+ const info={installed:req.installed===true,busy:req.busy===true,prepare:req.prepare===1,telemetry,live}
+ const studio=req.studio
+ if(typeof studio?.session==='string'&&/^[a-f0-9]{32}$/.test(studio.session)&&Array.isArray(studio.reports)){
+   info.studio={session:studio.session,reports:studio.reports.slice(0,24).filter(x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x))}
+ }
+ return info
 }
 export function machine(pc,now,failed=false){
  const available=!failed&&pc&&now>=pc.seen-10000&&now-pc.seen<70000

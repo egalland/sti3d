@@ -12,7 +12,7 @@ function item(r){return {...JSON.parse(r.data),id:r.id,changed:r.changed}}
 export async function list(db){
  const [p,r,pc,metrics]=await db.batch([
     db.prepare('SELECT * FROM atelier_plans ORDER BY pos,id'),
-    db.prepare("SELECT id,item,kind,state,stamp,updated,result,usage,json_extract(payload,'$.question') AS question,json_extract(payload,'$.revision') AS revision,json_extract(payload,'$.plan.name') AS project,json_extract(payload,'$.plan.part') AS part FROM atelier_runs ORDER BY stamp DESC LIMIT 150"),
+    db.prepare("SELECT id,item,kind,state,stamp,updated,result,usage,json_extract(payload,'$.report') AS report,json_extract(payload,'$.question') AS question,json_extract(payload,'$.revision') AS revision,json_extract(payload,'$.plan.name') AS project,json_extract(payload,'$.plan.part') AS part FROM atelier_runs ORDER BY stamp DESC LIMIT 150"),
     db.prepare("SELECT seen,info FROM atelier_relay WHERE id='desktop'"),
     db.prepare("SELECT COUNT(*) AS runs, SUM(COALESCE(json_extract(usage,'$.input'),0)) AS input, SUM(COALESCE(json_extract(usage,'$.output'),0)) AS output, SUM(COALESCE(json_extract(usage,'$.cached'),0)) AS cached FROM atelier_runs WHERE usage IS NOT NULL")
  ])
@@ -56,7 +56,27 @@ async function ask(db,req,now){
  requireIt(res.meta.changes,'Ce contrôle est déjà demandé, la file est pleine ou la fiche a changé.',409)
  return {id:uid}
 }
+// A Studio request is an immediate desktop handoff. No command, URL or path is accepted.
+async function openStudio(db,req,now){
+ const id=checkId(req.id),report=checkId(req.report),request=checkId(req.request)
+ const relay=await db.prepare("SELECT seen,info FROM atelier_relay WHERE id='desktop'").first()
+ const pc=relay&&JSON.parse(relay.info)
+ requireIt(pc?.studio&&relay.seen>now-30000&&relay.seen<=now+2000&&!pc.busy,'Reconnecte le PC ou attends la fin du contrôle.',409)
+ requireIt(pc.studio.session===req.session&&pc.studio.reports.includes(report),'Le tranchage n’est plus disponible sur le PC. Relance la préparation.',409)
+ const data=json({report,session:pc.studio.session,revision:req.changed})
+ requireIt(Number.isSafeInteger(req.changed),stale,409)
+ const res=await db.prepare(`INSERT OR IGNORE INTO atelier_runs(id,item,kind,state,stamp,updated,payload)
+    SELECT ?,p.id,'studio','waiting',?,?,? FROM atelier_plans p JOIN atelier_runs r ON r.item=p.id
+    WHERE p.id=? AND p.changed=? AND json_extract(p.data,'$.stage') IN ('todo','ready')
+    AND r.id=? AND r.kind='prepare' AND r.state='done' AND json_extract(r.payload,'$.revision')=p.changed
+    AND NOT EXISTS(SELECT 1 FROM atelier_runs WHERE item=p.id AND kind='prepare' AND id<>r.id AND stamp>=r.stamp)
+    AND NOT EXISTS(SELECT 1 FROM atelier_runs WHERE state='running' OR
+      (kind='studio' AND (state='waiting' OR stamp>?)))`).bind(request,now,now,data,id,req.changed,report,now-12000).run()
+ requireIt(res.meta.changes,'Ouverture déjà demandée, fiche modifiée ou préparation dépassée. Actualise la file.',409)
+ return {id:request}
+}
 export async function owner(db,req,now=Date.now()){
+ if(req.op==='studio')return openStudio(db,req,now)
  if(req.op==='add')return add(db,req.plans,now)
  if(req.op==='ask')return ask(db,req,now)
  const id=checkId(req.id)
@@ -104,7 +124,7 @@ export async function pcAction(db,req,now=Date.now()){
    const id=checkId(req.id),lease=checkId(req.lease)
    requireIt(typeof req.result==='string'&&req.result.trim().length>0&&req.result.length<=12500)
    const usage=req.usage?json({input:safeCount(req.usage.input),output:safeCount(req.usage.output),cached:safeCount(req.usage.cached),seconds:safeCount(req.usage.seconds)}):null
-   const res=await db.prepare("UPDATE atelier_runs SET state=?,updated=?,result=?,usage=? WHERE id=? AND state='running' AND lease=?").bind(req.ok===true?'done':'failed',now,req.result.trim(),usage,id,lease).run()
+   const res=await db.prepare("UPDATE atelier_runs SET state=?,updated=?,result=?,usage=CASE WHEN kind='studio' THEN NULL ELSE ? END WHERE id=? AND state='running' AND lease=?").bind(req.ok===true?'done':'failed',now,req.result.trim(),usage,id,lease).run()
    if(!res.meta.changes){
       const prior=await db.prepare("SELECT state,lease FROM atelier_runs WHERE id=?").bind(id).first()
       requireIt(prior?.lease===lease&&['done','failed'].includes(prior.state),'Ce résultat a expiré.',409)
@@ -116,13 +136,19 @@ export async function pcAction(db,req,now=Date.now()){
    await db.prepare("UPDATE atelier_runs SET updated=? WHERE id=? AND lease=? AND kind='prepare' AND state='running' AND updated>?")
     .bind(now,checkId(req.active.id),checkId(req.active.lease),now-480000).run()
  }
- const pc=json(relayInfo(req,now))
- const [,,next]=await db.batch([
+ const info=relayInfo(req,now),pc=json(info)
+ const [,,,next]=await db.batch([
     db.prepare("INSERT INTO atelier_relay(id,seen,info) VALUES('desktop',?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,info=excluded.info").bind(now,pc),
     db.prepare("UPDATE atelier_runs SET state='failed',updated=?,result='Le PC a été interrompu. Vérifie le bilan avant de redemander ce contrôle.' WHERE state='running' AND updated<?").bind(now,now-480000),
-    db.prepare("SELECT id,kind,payload FROM atelier_runs WHERE state='waiting' AND (kind<>'prepare' OR ?=1) ORDER BY stamp,id LIMIT 1").bind(req.prepare===1?1:0)
+    db.prepare(`UPDATE atelier_runs SET state='failed',updated=?,result='Ouverture expirée. Redemande-la depuis le compte rendu.'
+      WHERE kind='studio' AND state='waiting' AND (stamp<=? OR json_extract(payload,'$.session')<>?
+        OR json_extract(payload,'$.report') NOT IN (SELECT value FROM json_each(?))
+        OR NOT EXISTS(SELECT 1 FROM atelier_plans p WHERE p.id=item AND p.changed=json_extract(payload,'$.revision'))
+        OR EXISTS(SELECT 1 FROM atelier_runs newer WHERE newer.item=atelier_runs.item AND newer.kind='prepare' AND newer.stamp>=atelier_runs.stamp))`)
+        .bind(now,now-30000,info.studio?.session||'',json(info.studio?.reports||[])),
+    db.prepare("SELECT id,kind,payload FROM atelier_runs WHERE state='waiting' AND (kind<>'prepare' OR ?=1) AND (kind='studio' OR ?=1) ORDER BY (kind='studio') DESC,stamp,id LIMIT 1").bind(req.prepare===1?1:0,req.installed===true?1:0)
  ])
- if(req.op==='status'||!req.installed||req.busy||!next.results.length)return {job:null}
+ if(req.op==='status'||req.busy||!next.results.length)return {job:null}
  const {id,kind,payload}=next.results[0],lease=crypto.randomUUID()
  const res=await db.prepare("UPDATE atelier_runs SET state='running',lease=?,updated=? WHERE id=? AND state='waiting' AND NOT EXISTS(SELECT 1 FROM atelier_runs WHERE state='running')").bind(lease,now,id).run()
  return {job:res.meta.changes?{id,kind,lease,payload:JSON.parse(payload)}:null}

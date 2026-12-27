@@ -81,8 +81,11 @@
 .at-answer[open]>.at-row{display:flex}
 .at-text,.at-asked{white-space:pre-wrap;line-height:1.6}
 .at-asked{padding:7px 10px;background:var(--bg);border-radius:7px}
-.at-review{display:grid;gap:10px;font-size:.87rem}
-.at-review textarea,.at-form textarea{resize:vertical;min-height:65px;line-height:1.4}
+.at-answer[open]>.at-studio{display:grid;gap:9px;padding-top:14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.at-studio .btn{width:fit-content;max-width:100%;white-space:normal;min-height:42px}
+.at-studio p{margin:0;line-height:1.55}
+.at-studio .at-block,.at-studio [role=status]{color:var(--ink);font-weight:550}
+.at-form textarea{resize:vertical;min-height:65px;line-height:1.4}
 .at-empty{display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;padding:50px 20px;gap:12px}
 .at-empty p{max-width:38ch}
 .at-modal{margin:auto;max-height:92dvh;width:min(670px,96vw);padding:0;overscroll-behavior:contain}

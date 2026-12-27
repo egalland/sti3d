@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {list,owner,pcAction,isRelay,activeSource} from './api/atelier/core.js'
 import {checkStock} from './atelier-data.js'
-import {jobPrompt,normalize} from './atelier.js'
+import {normalize} from './atelier.js'
 
 function database(){
  const sql=new DatabaseSync(':memory:')
@@ -80,8 +80,6 @@ test('Validation des liens, des quantités, des questions, des opérations et de
  assert.throws(()=>normalize({...plan,url:'https://makerworld.com.example/models/2'}))
  assert.throws(()=>normalize({...plan,grams:-1}))
  assert.equal(normalize(plan).url,'https://makerworld.com/fr/models/321#profileId-13')
- assert.match(jobPrompt(plan),/sans envoyer/)
- assert.match(jobPrompt(plan),/sans poser de question/)
  await pcAction(db,init,1000)
  assert.equal((await list(db)).runs.length,0)
  await owner(db,{...ask,request:crypto.randomUUID()},1000)
@@ -146,4 +144,56 @@ test('La demande en attente se périme si la fiche change',async()=>{
  await owner(db,{op:'edit',id:ids[0],changed:1000,plan:{...plan,file:'autre.3mf'}},1100)
  assert.equal((await pcAction(db,{...poll,prepare:1},1101)).job,null)
  assert.equal((await list(db)).runs[0].state,'cancelled')
+})
+async function prepared(){
+ const db=database(), report=crypto.randomUUID(),session='c'.repeat(32)
+ const {ids:[id]}=await owner(db,{op:'add',plans:[plan]},1000)
+ const open={op:'studio',id,changed:1000,report,session,request:crypto.randomUUID()}
+ const pc={...poll,prepare:1,studio:{session,reports:[report]}}
+ await owner(db,{...ask,id,kind:'prepare',request:report},1100)
+ const {job}=await pcAction(db,pc,1200)
+ await assert.rejects(owner(db,open,1250))
+ await pcAction(db,{op:'finish',id:job.id,lease:job.lease,ok:true,result:'Tranchage vérifié'},1300)
+ return {db,open,pc}
+}
+test('Studio ouvre seulement le plateau tranché du dernier bilan et ne consomme aucun quota',async()=>{
+ const {db,open,pc}=await prepared()
+ await assert.rejects(owner(db,{...ask,id:open.id,kind:'studio'},1400))
+ await assert.rejects(owner(db,{...open,report:crypto.randomUUID()},1400))
+ await assert.rejects(owner(db,{...open,session:'autre'},1400))
+ await owner(db,{...open,file:'ignore.3mf',url:'https://example.test',command:'inconnue'},1500)
+ await assert.rejects(owner(db,{...open,request:crypto.randomUUID()},1510))
+ const {job}=await pcAction(db,{...pc,installed:false},1600)
+ assert.equal(job.kind,'studio')
+ assert.deepEqual(job.payload,{report:open.report,session:open.session,revision:1000})
+ assert.equal((await pcAction(db,pc,1700)).job,null)
+ await pcAction(db,{op:'finish',id:job.id,lease:job.lease,ok:true,result:'Ouverture de Studio',usage:{input:77}},1800)
+ const state=await list(db)
+ assert.equal(state.runs[0].report,open.report)
+ assert.equal(state.runs[0].usage,null)
+ assert.equal(state.totals.runs,0)
+ assert.equal(state.plans[0].stage,'todo')
+ await assert.rejects(owner(db,{...open,request:crypto.randomUUID()},1900))
+})
+test('Studio refuse une ouverture différée, un changement de session ou un fichier retiré',async()=>{
+ for(const mode of ['retard','redémarrage','fichier absent','ancien relais']){
+   const {db,open,pc}=await prepared()
+   await assert.rejects(owner(db,open,33000))
+   await owner(db,open,1500)
+   if(mode==='redémarrage')pc.studio.session='a'.repeat(32)
+   if(mode==='fichier absent')pc.studio.reports=[]
+   if(mode==='ancien relais')delete pc.studio
+   assert.equal((await pcAction(db,pc,mode==='retard'?32000:2100)).job,null)
+   assert.equal((await list(db)).runs[0].state,'failed')
+ }
+})
+test('Studio ne réutilise pas un plateau après édition ou nouvelle préparation',async()=>{
+ const {db,open,pc}=await prepared()
+ await owner(db,open,1500)
+ await owner(db,{op:'edit',id:open.id,changed:1000,plan:{...plan,stage:'printing'}},1600)
+ assert.equal((await pcAction(db,pc,1700)).job,null)
+ await assert.rejects(owner(db,{...open,request:crypto.randomUUID()},1800))
+ const other=await prepared()
+ await owner(other.db,{...ask,id:other.open.id,kind:'prepare',request:crypto.randomUUID()},1900)
+ await assert.rejects(owner(other.db,other.open,1950))
 })

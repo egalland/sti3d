@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
-import {Archive,ArrowUpToLine,ArrowUpRight,BookOpenCheck,Box,Check,CircleAlert,CircleCheck,Clock3,Copy,ExternalLink,FileBox,Layers3,MessagesSquare,PackageOpen,Pencil,Printer,RotateCcw,Send,Sparkles,Timer,TriangleAlert,Wand2,Weight} from 'lucide-react'
-import {kinds,statsFor,jobPrompt,duration} from './atelier.js'
+import {Archive,ArrowUpToLine,ArrowUpRight,BookOpenCheck,Box,Check,CircleAlert,CircleCheck,Clock3,ExternalLink,FileBox,Layers3,MessagesSquare,PackageOpen,Pencil,Printer,RotateCcw,Send,Sparkles,Timer,TriangleAlert,Wand2,Weight} from 'lucide-react'
+import {kinds,statsFor,duration} from './atelier.js'
 import {checkStock,spoolName} from './atelier-data.js'
 import {storeFile} from './data.js'
 
@@ -26,11 +26,9 @@ export function Usage({totals,runs,jump}){
    {runs.length?runs.map(r=><button key={r.id} className="at-log" onClick={()=>jump(r)}><small>{stamp(r.stamp)}</small><span><b>{r.project}</b><br/>{r.part}</span><span>{kinds[r.kind]}<br/><small>{activity[r.state]}</small></span><b>{r.usage?nf(r.usage.input+r.usage.output)+' tokens':'—'} <ArrowUpRight size={14}/></b></button>):<p>Ton premier contrôle apparaîtra ici.</p>}
  </div>
 }
-function Handoff({p,db,notify,warning,busy,preparing,send,online,pc}){
- const [launch,select]=useState(false),[attached,attach]=useState(null),[uploading,upload]=useState(false)
- const blocked=!!warning||!['todo','ready'].includes(p.stage)
+function Handoff({p,db,notify,busy,preparing,send,online,pc}){
+ const [attached,attach]=useState(null),[uploading,upload]=useState(false)
  const eligible=['todo','ready'].includes(p.stage)
- const prompt=launch?jobPrompt(p,true):''
  const matches=(db.models.find(m=>m.id===p.model)?.versions||[]).flatMap(v=>v.files||[])
     .filter(f=>!f.seed&&!f.gzip&&f.name===p.file&&/\.3mf$/i.test(f.name)&&!(/\.gcode\.3mf$/i.test(f.name)))
  const file=matches.length===1?matches[0]:null
@@ -57,22 +55,43 @@ function Handoff({p,db,notify,warning,busy,preparing,send,online,pc}){
   </div>
   {attached?<p className="at-filename">{attached.name} · copie sur ton site privé à l’envoi. <button className="at-link" disabled={disabled} onClick={()=>attach(null)}>Retirer</button></p>:
     file?<p>Projet de la collection · {file.name}</p>:<p>Le relais cherche un 3MF unique dans Téléchargements et Documents / Strate 3D / Sources. Tu peux aussi joindre le projet ici.</p>}
-  <p>{!online?'La demande attend le retour du PC. ':pc?.prepare?'':'Le relais du PC doit être mis à jour. '}Bambu Studio simule le tranchage sur une copie. Codex renvoie son contrôle ici, sans discussion à valider. Aucun envoi à la X2D.</p>
-  <div className="at-actions"><button className="btn small" disabled={blocked||disabled} onClick={()=>select(!launch)}><Printer size={16}/>Demander le lancement</button></div>
-  {launch&&!blocked&&!disabled&&<div className="at-review"><b>Lancement à confirmer sur le PC</b>
-    <p>Vérifie le plateau, le projet préparé et la bobine avant de valider la demande dans Codex.</p>
-    <textarea rows={5} readOnly aria-label="Demande de lancement à envoyer dans Codex" value={prompt} onFocus={e=>e.target.select()}/>
-    <div className="at-actions"><a className="btn black small" href={'codex://new?prompt='+encodeURIComponent(prompt)}>Ouvrir Codex <ArrowUpRight size={15}/></a>
-      <button className="btn small" onClick={async()=>{try{await navigator.clipboard.writeText(prompt);notify('Demande copiée')}catch{notify('Sélectionne le texte pour le copier.')}}}><Copy size={14}/>Copier</button></div>
-  </div>}</>:<p>Remets le plateau en file avant de demander une nouvelle préparation.</p>}
+  <p>{!online?'La demande attend le retour du PC. ':pc?.prepare?'':'Le relais du PC doit être mis à jour. '}Bambu Studio tranche une copie. Le bouton « Lancer l’impression » apparaît sous le dernier compte rendu validé. L’envoi à la X2D se confirme dans Studio.</p>
+  </>:<p>Remets le plateau en file avant de demander une nouvelle préparation.</p>}
  </div>
 }
-export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify,editJournal,openModel,highlight}){
+function Studio({p,report,last,pc,now,busy,blocked,doIt}){
+ const recent=pc&&now-pc.seen<30000
+ const current=pc?.studio?.reports?.includes(report.id)
+ const pendingOpen=last&&pending(last)
+ const reason=blocked||(!recent?'Le PC doit être connecté pour ouvrir Studio.':
+   !pc.studio?'Bambu Studio ou le relais compatible est indisponible sur le PC.':
+   !current?'Relance « Préparer et trancher » pour enregistrer ce plateau sur le PC.':
+   pc.busy&&!pendingOpen?'Le PC termine un contrôle.':'')
+ const cooldown=last&&now-last.stamp<12000&&last.state==='done'
+ const disabled=busy||pendingOpen||cooldown||!!reason
+ function open(){
+   if(!disabled)doIt({op:'studio',id:p.id,changed:p.changed,report:report.id,request:crypto.randomUUID(),session:pc.studio.session},p.id)
+ }
+ return <div className="at-studio">
+  <button className="btn primary" disabled={disabled} onClick={open}>
+   <Printer size={17}/>{pendingOpen?'Ouverture sur le PC…':cooldown?'Ouverture demandée':'Lancer l’impression'}
+  </button>
+  <p>Ouvre le plateau déjà tranché dans Bambu Studio. Vérifie la X2D, le plateau vide et la bobine, puis choisis « Imprimer le plateau » et « Envoyer ».</p>
+  {reason&&<p className="at-block">{reason}</p>}
+  {last&&<p role="status">{pendingOpen?'Demande transmise au PC. Aucun envoi à la X2D.':last.result+' · '+stamp(last.updated)}</p>}
+ </div>
+}
+export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify,editJournal,openModel,highlight,now}){
  const [q,type]=useState('')
- const log=statsFor(p,runs),free=log.some(r=>r.kind==='ask'&&pending(r))
+ const history=statsFor(p,runs)
+ const log=history.filter(r=>r.kind!=='studio'),free=log.some(r=>r.kind==='ask'&&pending(r))
  const {stock,observation,current,warning}=checkStock(p,db,inventory)
  const stage=stage=>doIt({op:'edit',id:p.id,changed:p.changed,plan:{...p,stage}},p.id)
  const waiting=log.some(r=>r.state==='waiting')
+ const report=log.find(r=>r.kind==='prepare')
+ const last=history.find(r=>r.kind==='studio'&&r.report===report?.id)
+ const eligible=report?.state==='done'&&report.revision===p.changed&&['todo','ready'].includes(p.stage)
+ const opening=!!last&&pending(last)
  const preparing=log.some(r=>r.kind==='prepare'&&pending(r))
  async function send(kind,source){
    const ok=await doIt({op:'ask',kind,question:kind==='ask'?q:'',id:p.id,changed:p.changed,stock,observation,source,request:crypto.randomUUID()},p.id)
@@ -100,7 +119,7 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
    {p.model&&db.models.some(m=>m.id===p.model)&&<button className="at-link" onClick={()=>openModel(p.model)}>Voir dans la collection ↗</button>}
   </div>
   {warning&&<div className="at-warn"><TriangleAlert size={16}/>{warning}</div>}
-  {!archived&&!done&&<Handoff key={p.changed} {...{p,db,warning,notify,busy,preparing,send,online,pc}}/>}
+  {!archived&&!done&&<Handoff key={p.changed} {...{p,db,notify,preparing,send,online,pc}} busy={busy||opening}/>}
   <section className="at-assist">
    <div className="at-row"><h3><Sparkles size={18}/> Contrôle Codex</h3><small>{!online?'Envoi au retour du PC':pc?.busy?'PC occupé':'Sur ton PC'}</small></div>
    <div className="at-choice">{choices.map(([kind,Icon,title])=>{
@@ -108,8 +127,8 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
     return <button key={kind} className={'btn '+(kind==='check'?'black':'')} disabled={busy||active} onClick={()=>send(kind)}><Icon size={16}/>{active?'Demandé':title}</button>
    })}</div>
    <form onSubmit={e=>{e.preventDefault();if(!busy&&q.trim()&&!free)send('ask')}} className="at-question"><MessagesSquare size={17}/><input aria-label="Une question pour Codex" placeholder="Quelle face faut-il lisser ?" value={q} maxLength={700} onChange={e=>type(e.target.value)}/><button type="submit" className="icon" aria-label="Envoyer ma question" disabled={busy||free||!q.trim()}><Send/></button></form>
-   <p>Chaque demande utilise ton quota Codex. L’analyse se base sur la fiche, le stock déclaré et tes notes. Elle ne pilote pas la X2D.</p>
-   {log.map((r,i)=><details key={r.id} className={'at-answer at-'+r.state} open={!!(highlight?highlight===r.id:i===0||pending(r))}>
+   <p>Chaque analyse utilise ton quota Codex. L’analyse se base sur la fiche, le stock déclaré et tes notes. Elle ne pilote pas la X2D.</p>
+   {log.map((r,i)=><details key={r.id} className={'at-answer at-'+r.state} open={!!(highlight?highlight===r.id:i===0||pending(r)||r===report&&eligible)}>
     <summary>{kinds[r.kind]} <small>{activity[r.state]} · {stamp(r.stamp)}</small></summary>
     {r.revision!==p.changed&&<p><CircleAlert size={14}/> La fiche a changé depuis cette demande.</p>}
     {r.question&&<div className="at-asked">{r.question}</div>}
@@ -117,6 +136,7 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
     {r.state==='running'&&<p>{online?(r.kind==='prepare'?'Vérification du 3MF, tranchage et analyse Codex en cours…':'Codex étudie la fiche…'):'PC non joignable. Le résultat sera vérifié à la reconnexion.'}</p>}
     {r.result&&<div className="at-text">{r.result}</div>}
     {r.usage&&<small>{nf(r.usage.input+r.usage.output)} tokens · {nf(r.usage.seconds)} s</small>}
+    {eligible&&r===report&&<Studio {...{p,report,last,pc,now,busy,doIt}} blocked={warning}/>}
    </details>)}
   </section>
   <section className="at-final">

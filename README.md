@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v21** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v22** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -16,6 +16,12 @@ Dans **File**, sélectionner un plateau à préparer ou prêt, puis **Préparer 
 Le relais peut utiliser un 3MF de la collection ou retrouver un projet local. Plusieurs téléchargements au contenu identique comptent comme un seul projet. Si des fichiers différents correspondent à la fiche, **Joindre un 3MF** permet de choisir le bon et d’enregistrer une copie sur le site privé lors de la demande. Un lien MakerWorld seul ne télécharge aucun fichier.
 
 La simulation vise les projets Bambu simples en PLA ou PETG monocolore sur X2D avec buse de 0,4 mm et plaque PEI texturée. Les projets multicolores, les pauses ou certains réglages personnalisés nécessitent une vérification dans Studio. Le compte rendu explique les blocages. Le projet produit est modifiable. La préparation ne lance aucune impression et ne débite pas le stock.
+
+## Lancer l’impression avec Bambu Studio
+
+Après vérification du dernier compte rendu, cliquer sur **Lancer l’impression**. Le [relais Windows](pc/README.md) ouvre dans Bambu Studio le plateau déjà tranché. Contrôler la machine, le plateau physique et la bobine, puis choisir **Imprimer le plateau** et **Envoyer** dans Studio. Bambu Handy reste utilisable. Cette ouverture ne sollicite pas Codex, ne lance aucune impression en arrière-plan et ne modifie pas le stock.
+
+Le PC doit être connecté. La demande expire au bout de 30 secondes si le relais ne la prend pas en charge, ou dès que la session du relais change. Si la fiche a changé ou si le fichier tranché manque, refaire la préparation. Les copies modifiables restent séparées du cache de tranchage.
 
 ## Démarrer en local
 
