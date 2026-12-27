@@ -42,6 +42,14 @@ async function ask(db,req,now){
  requireIt(req.kind!=='ask'||ctx.question,'Écris ta question.')
  const uid=checkId(req.request)
  const plan=item(p)
+ if(req.kind==='prepare'){
+   requireIt(['todo','ready'].includes(plan.stage),'La préparation est réservée aux plateaux à préparer ou prêts.',409)
+   if(req.source!=null){
+     const {hash,size}=req.source
+     requireIt(typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash)&&Number.isSafeInteger(size)&&size>0&&size<=90*1024*1024,'Source 3MF incorrecte.')
+     ctx.source={hash,size}
+   }
+ }
  const others=await db.prepare("SELECT json_extract(data,'$.part') AS piece,json_extract(data,'$.stage') AS etat,json_extract(data,'$.filament') AS filament FROM atelier_plans WHERE id<>? AND json_extract(data,'$.name')=? AND json_extract(data,'$.url')=? AND json_extract(data,'$.stage')<>'archived' ORDER BY pos LIMIT 24").bind(id,plan.name,plan.url).all()
  const data=json({...ctx,plan,projectParts:others.results,revision:p.changed})
  const res=await db.prepare("INSERT OR IGNORE INTO atelier_runs(id,item,kind,state,stamp,updated,payload) SELECT ?,?,?,'waiting',?,?,? WHERE EXISTS(SELECT 1 FROM atelier_plans WHERE id=? AND changed=?) AND NOT EXISTS(SELECT 1 FROM atelier_runs WHERE item=? AND kind=? AND "+onlyPending+") AND (SELECT COUNT(*) FROM atelier_runs WHERE "+onlyPending+")<30").bind(uid,id,req.kind,now,now,data,id,p.changed,id,req.kind).run()
@@ -78,6 +86,14 @@ export async function isRelay(token,digest){
  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')===digest
 }
 const safeCount=v=>Number.isSafeInteger(v)&&v>=0&&v<1e9?v:0
+// Only the specific input bound to an active preparation may be read by the PC.
+export async function activeSource(db,req,now){
+ const row=await db.prepare("SELECT payload FROM atelier_runs WHERE id=? AND lease=? AND kind='prepare' AND state='running' AND updated>?")
+   .bind(checkId(req.id),checkId(req.lease),now-480000).first()
+ const src=row&&JSON.parse(row.payload).source
+ requireIt(src&&/^[0-9a-f]{64}$/.test(src.hash),'Pièce indisponible.',404)
+ return src
+}
 export async function pcAction(db,req,now=Date.now()){
  if(req.op==='initial'){
    const known=await db.prepare("SELECT 1 AS ok FROM atelier_relay WHERE id='initialized'").first()
@@ -96,11 +112,15 @@ export async function pcAction(db,req,now=Date.now()){
    return {ok:true}
  }
  requireIt(req.op==='poll'||req.op==='status')
+ if(req.busy===true&&req.active&&req.prepare===1){
+   await db.prepare("UPDATE atelier_runs SET updated=? WHERE id=? AND lease=? AND kind='prepare' AND state='running' AND updated>?")
+    .bind(now,checkId(req.active.id),checkId(req.active.lease),now-480000).run()
+ }
  const pc=json(relayInfo(req,now))
  const [,,next]=await db.batch([
     db.prepare("INSERT INTO atelier_relay(id,seen,info) VALUES('desktop',?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,info=excluded.info").bind(now,pc),
     db.prepare("UPDATE atelier_runs SET state='failed',updated=?,result='Le PC a été interrompu. Vérifie le bilan avant de redemander ce contrôle.' WHERE state='running' AND updated<?").bind(now,now-480000),
-    db.prepare("SELECT id,kind,payload FROM atelier_runs WHERE state='waiting' ORDER BY stamp,id LIMIT 1")
+    db.prepare("SELECT id,kind,payload FROM atelier_runs WHERE state='waiting' AND (kind<>'prepare' OR ?=1) ORDER BY stamp,id LIMIT 1").bind(req.prepare===1?1:0)
  ])
  if(req.op==='status'||!req.installed||req.busy||!next.results.length)return {job:null}
  const {id,kind,payload}=next.results[0],lease=crypto.randomUUID()

@@ -2,6 +2,7 @@ import React,{useState} from 'react'
 import {Archive,ArrowUpToLine,ArrowUpRight,BookOpenCheck,Box,Check,CircleAlert,CircleCheck,Clock3,Copy,ExternalLink,FileBox,Layers3,MessagesSquare,PackageOpen,Pencil,Printer,RotateCcw,Send,Sparkles,Timer,TriangleAlert,Wand2,Weight} from 'lucide-react'
 import {kinds,statsFor,jobPrompt,duration} from './atelier.js'
 import {checkStock,spoolName} from './atelier-data.js'
+import {storeFile} from './data.js'
 
 export const nf=x=>Number(x||0).toLocaleString('fr-FR',{maximumFractionDigits:2})
 export const stamp=x=>new Date(x).toLocaleString('fr-FR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -25,19 +26,45 @@ export function Usage({totals,runs,jump}){
    {runs.length?runs.map(r=><button key={r.id} className="at-log" onClick={()=>jump(r)}><small>{stamp(r.stamp)}</small><span><b>{r.project}</b><br/>{r.part}</span><span>{kinds[r.kind]}<br/><small>{activity[r.state]}</small></span><b>{r.usage?nf(r.usage.input+r.usage.output)+' tokens':'—'} <ArrowUpRight size={14}/></b></button>):<p>Ton premier contrôle apparaîtra ici.</p>}
  </div>
 }
-function Handoff({p,notify,warning}){
- const [mode,select]=useState(null)
- const launch=mode==='launch',prompt=jobPrompt(p,launch)
+function Handoff({p,db,notify,warning,busy,preparing,send,online,pc}){
+ const [launch,select]=useState(false),[attached,attach]=useState(null),[uploading,upload]=useState(false)
+ const blocked=!!warning||!['todo','ready'].includes(p.stage)
+ const eligible=['todo','ready'].includes(p.stage)
+ const prompt=launch?jobPrompt(p,true):''
+ const matches=(db.models.find(m=>m.id===p.model)?.versions||[]).flatMap(v=>v.files||[])
+    .filter(f=>!f.seed&&!f.gzip&&f.name===p.file&&/\.3mf$/i.test(f.name)&&!(/\.gcode\.3mf$/i.test(f.name)))
+ const file=matches.length===1?matches[0]:null
+ const disabled=busy||uploading||preparing
+ async function prepare(){
+   if(disabled||!eligible)return
+   upload(true)
+   try{
+     if(attached&&(!/\.3mf$/i.test(attached.name)||/\.gcode\.3mf$/i.test(attached.name)))throw Error('Choisis le projet 3MF avant tranchage.')
+     const src=attached?await storeFile(attached):file
+     if(await send('prepare',src?{hash:src.hash,size:src.size}:null))attach(null)
+   }catch(e){notify(e.message||'La préparation a échoué.')}
+   finally{upload(false)}
+ }
  return <div className="at-handoff">
-  <h3>Passer à Bambu Studio</h3>
-  <div className="at-actions"><button className="btn small" onClick={()=>select(mode==='prepare'?null:'prepare')}><Box size={16}/>Préparer</button>
-    <button className="btn small" disabled={!!warning||['printing','done','archived','verify'].includes(p.stage)} onClick={()=>select(launch?null:'launch')}><Printer size={16}/>Demander le lancement</button></div>
-  {mode&&(!launch||(!warning&&!['printing','done','archived','verify'].includes(p.stage)))?<div className="at-review"><b>{launch?'Vérifie le plateau et la bobine avant de confirmer':'Préparation et tranchage uniquement'}</b>
-    <p>Sur le PC, ouvre la demande dans Codex puis relis-la avant de l’envoyer. Si le lien ne s’ouvre pas, copie le texte.</p>
-    <textarea rows={5} readOnly aria-label="Demande à envoyer dans Codex" value={prompt} onFocus={e=>e.target.select()}/>
+  <h3>Préparation sur le PC</h3>
+  {eligible?<><div className="at-actions">
+    <button className="btn primary" disabled={disabled} onClick={prepare}>
+      <Box size={17}/>{preparing?'Préparation demandée':uploading?'Envoi en cours…':'Préparer et trancher'}
+    </button>
+    <label className="btn small at-attach"><FileBox size={15}/>{attached?'Changer le 3MF':'Joindre un 3MF'}
+     <input type="file" accept=".3mf" disabled={disabled} onChange={e=>{attach(e.target.files[0]||null);e.target.value=''}}/>
+    </label>
+  </div>
+  {attached?<p className="at-filename">{attached.name} · copie sur ton site privé à l’envoi. <button className="at-link" disabled={disabled} onClick={()=>attach(null)}>Retirer</button></p>:
+    file?<p>Projet de la collection · {file.name}</p>:<p>Le relais cherche un 3MF unique dans Téléchargements et Documents / Strate 3D / Sources. Tu peux aussi joindre le projet ici.</p>}
+  <p>{!online?'La demande attend le retour du PC. ':pc?.prepare?'':'Le relais du PC doit être mis à jour. '}Bambu Studio simule le tranchage sur une copie. Codex renvoie son contrôle ici, sans discussion à valider. Aucun envoi à la X2D.</p>
+  <div className="at-actions"><button className="btn small" disabled={blocked||disabled} onClick={()=>select(!launch)}><Printer size={16}/>Demander le lancement</button></div>
+  {launch&&!blocked&&!disabled&&<div className="at-review"><b>Lancement à confirmer sur le PC</b>
+    <p>Vérifie le plateau, le projet préparé et la bobine avant de valider la demande dans Codex.</p>
+    <textarea rows={5} readOnly aria-label="Demande de lancement à envoyer dans Codex" value={prompt} onFocus={e=>e.target.select()}/>
     <div className="at-actions"><a className="btn black small" href={'codex://new?prompt='+encodeURIComponent(prompt)}>Ouvrir Codex <ArrowUpRight size={15}/></a>
       <button className="btn small" onClick={async()=>{try{await navigator.clipboard.writeText(prompt);notify('Demande copiée')}catch{notify('Sélectionne le texte pour le copier.')}}}><Copy size={14}/>Copier</button></div>
-  </div>:<p>Ces raccourcis préparent une demande à valider sur le PC. Aucune impression automatique.</p>}
+  </div>}</>:<p>Remets le plateau en file avant de demander une nouvelle préparation.</p>}
  </div>
 }
 export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify,editJournal,openModel,highlight}){
@@ -46,9 +73,11 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
  const {stock,observation,current,warning}=checkStock(p,db,inventory)
  const stage=stage=>doIt({op:'edit',id:p.id,changed:p.changed,plan:{...p,stage}},p.id)
  const waiting=log.some(r=>r.state==='waiting')
- async function send(kind){
-   const ok=await doIt({op:'ask',kind,question:q,id:p.id,changed:p.changed,stock,observation,request:crypto.randomUUID()},p.id)
-   if(ok)type('')
+ const preparing=log.some(r=>r.kind==='prepare'&&pending(r))
+ async function send(kind,source){
+   const ok=await doIt({op:'ask',kind,question:kind==='ask'?q:'',id:p.id,changed:p.changed,stock,observation,source,request:crypto.randomUUID()},p.id)
+   if(ok&&kind==='ask')type('')
+   return ok
  }
  const journal=(db.journal||[]).find(r=>r.title===p.name+' · '+p.part)
  const archived=p.stage==='archived',done=p.stage==='done'
@@ -71,6 +100,7 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
    {p.model&&db.models.some(m=>m.id===p.model)&&<button className="at-link" onClick={()=>openModel(p.model)}>Voir dans la collection ↗</button>}
   </div>
   {warning&&<div className="at-warn"><TriangleAlert size={16}/>{warning}</div>}
+  {!archived&&!done&&<Handoff key={p.changed} {...{p,db,warning,notify,busy,preparing,send,online,pc}}/>}
   <section className="at-assist">
    <div className="at-row"><h3><Sparkles size={18}/> Contrôle Codex</h3><small>{!online?'Envoi au retour du PC':pc?.busy?'PC occupé':'Sur ton PC'}</small></div>
    <div className="at-choice">{choices.map(([kind,Icon,title])=>{
@@ -84,12 +114,11 @@ export function Focus({p,db,inventory,runs,online,pc,busy,doIt,edit,first,notify
     {r.revision!==p.changed&&<p><CircleAlert size={14}/> La fiche a changé depuis cette demande.</p>}
     {r.question&&<div className="at-asked">{r.question}</div>}
     {r.state==='waiting'&&<div className="at-row"><p>{online?'En file sur le PC.':'Conservé sur le site en attendant le PC.'}</p><button className="btn small" disabled={busy} onClick={()=>doIt({op:'cancel',id:r.id},p.id)}>Annuler</button></div>}
-    {r.state==='running'&&<p>{online?'Codex étudie la fiche…':'PC non joignable. Le résultat sera vérifié à la reconnexion.'}</p>}
+    {r.state==='running'&&<p>{online?(r.kind==='prepare'?'Vérification du 3MF, tranchage et analyse Codex en cours…':'Codex étudie la fiche…'):'PC non joignable. Le résultat sera vérifié à la reconnexion.'}</p>}
     {r.result&&<div className="at-text">{r.result}</div>}
     {r.usage&&<small>{nf(r.usage.input+r.usage.output)} tokens · {nf(r.usage.seconds)} s</small>}
    </details>)}
   </section>
-  {!archived&&!done&&<Handoff {...{p,warning,notify}}/>}
   <section className="at-final">
     {waiting&&<p>Un changement d’état annule les contrôles en attente.</p>}
     <div className="at-actions">

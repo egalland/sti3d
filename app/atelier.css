@@ -68,6 +68,11 @@
 .at-page .at-assist>p,.at-page .at-final p,.at-page .at-handoff p{font-size:.79rem}
 .at-handoff,.at-final{margin-top:19px;border-top:1px solid var(--line);padding-top:19px}
 .at-handoff h3{font-size:1.01rem}
+.at-handoff .at-attach{position:relative;cursor:pointer;overflow:hidden}
+.at-attach input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.at-attach:focus-within{outline:2px solid currentColor;outline-offset:3px}
+.at-filename,.at-answer .at-text{overflow-wrap:anywhere}
+.at-handoff .at-actions{flex-wrap:wrap}
 .at-answer{font-size:.875rem;border:1px solid var(--line);border-radius:11px;padding:13px 15px}
 .at-answer[open]{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
 .at-answer summary{font-weight:600;cursor:pointer}

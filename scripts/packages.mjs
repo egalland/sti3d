@@ -26,6 +26,7 @@ export const extension = [
 const desktop = [
   'Activer.cmd', 'Désactiver.cmd', 'windows/Paquet.cs', 'windows/Assistant.cs',
   'windows/Publication.cs', 'pc/relais.py', 'pc/Etat.cmd', 'pc/Pause.cmd', 'pc/Relancer.cmd',
+  'pc/service.py', 'pc/preparation.py',
 ];
 function source(file, site) {
   let text = readFileSync(file, 'utf8').replaceAll(placeholder, site);

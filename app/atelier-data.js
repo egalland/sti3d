@@ -55,7 +55,7 @@ export function checkStock(p,db,inventory){
  const spools=activeSpools(db)
  const assigned=spools.find(s=>s.id===p.spool)
  const stock=[...new Set([assigned,...spools.filter(s=>s.slot),...spools.filter(s=>material(s.material)&&material(s.material)===material(p.filament))].filter(Boolean))].slice(0,12)
- .map(s=>({slot:s.slot||'Réserve',brand:s.brand,material:s.material,shade:s.colorName||s.color,remaining:s.remaining??null,estimate:s.estimatedStock||s.unweighed||false}))
+ .map(s=>({slot:s.slot||'Réserve',brand:s.brand,material:s.material,shade:s.colorName||s.color,hex:s.color,selected:s===assigned,remaining:s.remaining??null,estimate:s.estimatedStock||s.unweighed||false}))
  const slot=p.slot, current=spools.find(s=>s.slot===slot&&slot)
  const seen=slot&&inventory?.trays?.find(s=>normalizeSlot(s.slot)===slot&&Math.abs(Date.now()-Date.parse(s.at||inventory.at))<300000)
  const incompatible=s=>material(p.filament)&&material(s?.material)&&material(s.material)!==material(p.filament)

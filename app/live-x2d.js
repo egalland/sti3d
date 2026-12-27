@@ -41,7 +41,7 @@ export function relayInfo(req,now){
  let telemetry=Object.hasOwn(connections,req.telemetry)?req.telemetry:'unknown'
  const live=telemetry==='listening'?liveFields(req.live,now):null
  if(!live&&telemetry==='listening')telemetry='waiting'
- return {installed:req.installed===true,busy:req.busy===true,telemetry,live}
+ return {installed:req.installed===true,busy:req.busy===true,prepare:req.prepare===1,telemetry,live}
 }
 export function machine(pc,now,failed=false){
  const available=!failed&&pc&&now>=pc.seen-10000&&now-pc.seen<70000

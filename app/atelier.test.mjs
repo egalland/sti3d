@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {list,owner,pcAction,isRelay} from './api/atelier/core.js'
+import {list,owner,pcAction,isRelay,activeSource} from './api/atelier/core.js'
 import {checkStock} from './atelier-data.js'
 import {jobPrompt,normalize} from './atelier.js'
 
@@ -81,6 +81,7 @@ test('Validation des liens, des quantités, des questions, des opérations et de
  assert.throws(()=>normalize({...plan,grams:-1}))
  assert.equal(normalize(plan).url,'https://makerworld.com/fr/models/321#profileId-13')
  assert.match(jobPrompt(plan),/sans envoyer/)
+ assert.match(jobPrompt(plan),/sans poser de question/)
  await pcAction(db,init,1000)
  assert.equal((await list(db)).runs.length,0)
  await owner(db,{...ask,request:crypto.randomUUID()},1000)
@@ -98,4 +99,51 @@ test('Un écart de matière ou de quantité ne change pas le stock',()=>{
  assert.match(checkStock(a,db).warning,/Matière/)
  assert.match(checkStock({...a,filament:'PETG'},db).warning,/suffira/)
  assert.equal(db.spools[0].remaining,1)
+})
+test('Préparation autonome réservée au relais compatible et à la pièce de cette demande',async()=>{
+ const db=database()
+ const {ids}=await owner(db,{op:'add',plans:[plan]},1000)
+ const source={hash:'b'.repeat(64),size:1024}
+ const job={...ask,id:ids[0],kind:'prepare',request:'preparer',source}
+ await assert.rejects(owner(db,{...job,source:{...source,hash:'invalid'}}))
+ await owner(db,job,1100)
+ await assert.rejects(owner(db,{...job,request:'doublon'}),/déjà demandé/)
+ assert.equal((await pcAction(db,poll,1200)).job,null)
+ assert.equal((await pcAction(db,{...poll,prepare:1,installed:false},1300)).job,null)
+ assert.equal((await list(db)).runs[0].state,'waiting')
+ const capable={...poll,prepare:1}
+ const {job:work}=await pcAction(db,capable,1500)
+ const key={id:work.id,lease:work.lease}
+ assert.equal(work.kind,'prepare')
+ assert.deepEqual(work.payload.source,source)
+ assert.equal((await pcAction(db,capable,1600)).job,null)
+ await assert.rejects(activeSource(db,{...key,lease:'autre'},1600))
+ assert.deepEqual(await activeSource(db,key,1600),source)
+ await pcAction(db,{...capable,op:'status',busy:true,active:key},400000)
+ assert.deepEqual(await activeSource(db,key,510000),source)
+ const done={op:'finish',...key,ok:true,result:'Tranchage simulé',usage:{input:120,output:14,seconds:12}}
+ await pcAction(db,done,550000)
+ await pcAction(db,done,560000)
+ await assert.rejects(activeSource(db,key,560001))
+ const state=await list(db)
+ assert.equal(state.runs[0].state,'done')
+ assert.equal(state.totals.runs,1)
+ assert.equal(state.plans[0].stage,'todo')
+ assert.equal(state.runs[0].lease,undefined)
+ assert.doesNotMatch(JSON.stringify(state.runs),/bbbbbbbbbbbbbbb/)
+})
+test('Impossible de lancer physiquement ou de préparer une fiche en cours ou terminée',async()=>{
+ for(const stage of ['printing','done','verify','archived']){
+   const db=database()
+   const {ids}=await owner(db,{op:'add',plans:[{...plan,stage}]},1000)
+   for(const kind of ['prepare','launch'])await assert.rejects(owner(db,{...ask,id:ids[0],kind}))
+ }
+})
+test('La demande en attente se périme si la fiche change',async()=>{
+ const db=database()
+ const {ids}=await owner(db,{op:'add',plans:[plan]},1000)
+ await owner(db,{...ask,id:ids[0],kind:'prepare'})
+ await owner(db,{op:'edit',id:ids[0],changed:1000,plan:{...plan,file:'autre.3mf'}},1100)
+ assert.equal((await pcAction(db,{...poll,prepare:1},1101)).job,null)
+ assert.equal((await list(db)).runs[0].state,'cancelled')
 })

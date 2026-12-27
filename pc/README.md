@@ -9,4 +9,15 @@ Module facultatif pour Windows avec Python 3.13 et l’application Codex connect
 3. Utiliser `py -3.13 -I -B relais.py --probe` pour contrôler la liaison, puis `Relancer.cmd` pour traiter les demandes. Pour un démarrage à l’ouverture de session, ajouter un raccourci vers ce lanceur dans `shell:startup`. `Etat.cmd` indique l’état local et `Pause.cmd` demande l’arrêt.
 4. Dans la file, ouvrir un plateau et demander un contrôle. Les demandes en attente reprennent lorsque le PC, le relais, Codex et le réseau sont disponibles. Chaque analyse utilise le quota du compte connecté. Vérifier les réglages et confirmer séparément tout lancement physique.
 
+Pour une instance Sites dont l’accès est réservé au propriétaire, exécuter `py -3.13 -I -B relais.py --service` avant la première vérification. Saisir le jeton de service de cette instance dans la console masquée. Windows le conserve dans le Gestionnaire d’identifiants du compte courant. Il complète la clé de liaison et reste lié à l’origine HTTPS configurée. Le relais refuse les redirections. Répéter cette étape si le jeton change.
+
+## Préparation autonome
+
+Mettre à jour ensemble `relais.py`, `service.py` et `preparation.py` après arrêt du relais. Conserver les identifiants locaux. Installer Bambu Studio avec les profils X2D dans son dossier standard. Une ancienne version du relais laisse les préparations en attente.
+
+1. Dans **File**, choisir le plateau. Nommer les plateaux multiples P1, P2, etc. Le relais cherche le projet modifiable dans la collection associée ou directement dans `Téléchargements` et `Documents\Strate 3D\Sources`, sans parcourir les sous-dossiers.
+2. Si nécessaire, utiliser **Joindre un 3MF** avant **Préparer et trancher**. La pièce jointe est conservée sur le site privé, dans la limite de 90 Mio. Le relais vérifie l’empreinte du fichier. Sans pièce jointe ni fichier de collection correspondant, la recherche reste locale.
+3. Lire le résultat sous **Contrôle Codex**. Bambu Studio utilise les profils génériques X2D PLA ou PETG pour la simulation monocolore. Un succès indique le temps, le poids et le nom du projet dans `Documents\Strate 3D\Preparations`. Seuls le contexte de la fiche et le compte rendu sont transmis à Codex. Aucun modèle 3D ne lui est envoyé.
+4. Ouvrir la copie dans Studio et contrôler le profil réel, la buse de 0,4 mm, la plaque PEI texturée et la bobine proposée. Pour les réglages non pris en charge, les pauses, les changements de couleur ou les avertissements, se reporter au projet original. Le lancement reste séparé.
+
 Ne pas publier le dossier de fonctionnement, les résultats ou les paramètres du serveur.

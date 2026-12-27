@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v20** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v21** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -8,6 +8,14 @@ Strate 3D réunit les modèles, la file de fabrication, les filaments et le jour
 - **Filaments** représente la X2D, l’AMS et la réserve en 3D. La quantité en réserve se cumule par référence. Chaque bobine garde ses mouvements, son poids et sa position. Les correspondances incertaines restent à vérifier.
 - **Imprimante et journal** rapprochent les relevés locaux et l’historique disponible chez Bambu. Les tâches en cours ou arrêtées ne débitent pas automatiquement le stock. Vérifier les changements manuels et les consommations estimées.
 - **MakerWorld et suivi des coûts** permettent d’importer des modèles, de comparer les besoins en filament et de simuler la rentabilité. Les observations et imports de ventes sont propres à chaque instance.
+
+## Préparer un plateau en un clic
+
+Dans **File**, sélectionner un plateau à préparer ou prêt, puis **Préparer et trancher**. Le [relais Windows](pc/README.md) reprend la demande à la prochaine connexion du PC. Bambu Studio simule le tranchage sur une copie et Codex dépose son avis dans la fiche, sans ouvrir de conversation à valider. Le bilan IA compte les analyses dont Codex renvoie les mesures.
+
+Le relais peut utiliser un 3MF de la collection ou retrouver un projet local. Plusieurs téléchargements au contenu identique comptent comme un seul projet. Si des fichiers différents correspondent à la fiche, **Joindre un 3MF** permet de choisir le bon et d’enregistrer une copie sur le site privé lors de la demande. Un lien MakerWorld seul ne télécharge aucun fichier.
+
+La simulation vise les projets Bambu simples en PLA ou PETG monocolore sur X2D avec buse de 0,4 mm et plaque PEI texturée. Les projets multicolores, les pauses ou certains réglages personnalisés nécessitent une vérification dans Studio. Le compte rendu explique les blocages. Le projet produit est modifiable. La préparation ne lance aucune impression et ne débite pas le stock.
 
 ## Démarrer en local
 
@@ -59,6 +67,7 @@ PC éteint, le direct s’interrompt. Au retour, l’[extension MakerWorld](exte
 
 ```sh
 npm test
+python -B -m unittest discover -s tests -p "test_*.py"
 npm run build
 npm run check:public
 ```

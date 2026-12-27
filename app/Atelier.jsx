@@ -70,7 +70,7 @@ export default function Atelier({planning,consume,...props}){
    if(form){edit(null);change(group(payload.plan||payload.plans[0]));select(result.ids?.[0]||payload.id)}
    else if(payload.plan&&group(payload.plan)!==tab){zoom(false);pick('');mark('')}
    else{pick(id);mark('')}
-   notify(({ask:online?'Contrôle demandé à Codex':'Demande enregistrée pour le retour du PC',edit:'Fiche mise à jour',add:'Ajouté à la file',cancel:'Contrôle annulé',front:'Plateau en tête de file'})[payload.op])
+   notify(({ask:online?(payload.kind==='prepare'?'Préparation envoyée au PC':'Contrôle demandé à Codex'):'Demande enregistrée pour le retour du PC',edit:'Fiche mise à jour',add:'Ajouté à la file',cancel:'Contrôle annulé',front:'Plateau en tête de file'})[payload.op])
    return true
   }catch(e){await refresh();if(form)throw e;notify(e.message);return false}
   finally{lock(false);working.current=false}

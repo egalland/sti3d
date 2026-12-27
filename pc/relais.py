@@ -13,6 +13,10 @@ import sys
 import time
 from urllib import request, error
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import service
+import preparation
+
 SITE = 'https://strate.example.invalid'
 BASE = Path(os.environ["LOCALAPPDATA"]) / "Strate3D" / "Codex"
 KEY = BASE / "liaison.dpapi"
@@ -21,6 +25,7 @@ STOP = BASE / "arreter"
 STATUS = BASE / "etat.json"
 WORK = BASE / "session"
 MESSAGES = {
+    'prepare': 'Donne une synthèse pratique en trois phrases à partir du compte rendu local fourni dans preparation. Le tranchage est une simulation. Conserve les contraintes du fichier et sépare toujours la bobine proposée de celle réellement montée. Ne suggère jamais le lancement et ne transforme pas un blocage en réussite.',
     'check': 'Contrôle matière, couleur, bobine et emplacement, poids, profil X2D, échelle, plaque, pauses et première couche. Commence par le filament à installer et signale les incertitudes bloquantes.',
     'quality': 'Compare une option rapide et une option soignée. Vérifie orientation, supports et surfaces visibles, puis dis si le lissage des faces supérieures est utile. Évite les gains chiffrés non mesurés. Propose un paramètre à comparer au tranchage.',
     'finish': 'Propose les finitions adaptées à la matière et à la surface. Précise si le ponçage est utile, ce qui doit rester intact, et le premier essai à faire sur une zone cachée.',
@@ -68,11 +73,17 @@ class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
-def post(msg):
+def api_request(msg):
     key=protect(KEY.read_bytes(),True).decode('ascii')
     query=request.Request(SITE+'/api/atelier/pc',data=json.dumps(msg,ensure_ascii=False).encode(),
         headers={'X-Strate-PC':'Bearer '+key,'Content-Type':'application/json','User-Agent':'Strate3D-Atelier/1.0'})
-    with request.build_opener(NoRedirect).open(query,timeout=18) as res:
+    access=service.token(SITE)
+    if access:
+        query.add_unredirected_header('OAI-Sites-Authorization','Bearer '+access)
+    return query
+
+def post(msg):
+    with request.build_opener(NoRedirect).open(api_request(msg),timeout=18) as res:
         if res.status!=200 or res.headers.get_content_type()!='application/json':
             raise ValueError('Réponse non reconnue')
         return json.loads(res.read(256000))
@@ -126,16 +137,25 @@ def collect_live():
 def collector():
     return collect_live()[0]
 
-def heartbeat(exe,busy=False,claim=False):
+def source_file(job):
+    msg={'op':'source','id':job['id'],'lease':job['lease']}
+    with request.build_opener(NoRedirect).open(api_request(msg),timeout=35) as res:
+        if res.status!=200 or res.headers.get_content_type()!='application/octet-stream':
+            raise ValueError('Réponse non reconnue')
+        return res.read(preparation.MAX+1)
+
+def heartbeat(exe,busy=False,claim=False,active=None):
     telemetry,live=collect_live()
-    return post(dict(op='poll' if claim else 'status',installed=bool(exe),busy=busy,telemetry=telemetry,live=live)).get('job')
+    lease={k:active[k] for k in ('id','lease')} if active else None
+    return post(dict(op='poll' if claim else 'status',installed=bool(exe),prepare=1,active=lease,busy=busy,telemetry=telemetry,live=live)).get('job')
 
 def prompt_for(job):
     payload=job['payload']
-    data={k:payload[k] for k in ('plan','projectParts','stock','observation','question') if k in payload}
+    data={k:payload[k] for k in ('plan','projectParts','stock','observation','question','preparation') if k in payload}
     task=MESSAGES[job['kind']]
     return ("Strate 3D | Assistant d'impression 3D FDM. Réponds uniquement en français, tutoiement, "
-        "texte simple sans Markdown, 140 mots maximum. Distingue les faits de la fiche des hypothèses. "
+        "texte simple sans Markdown, 140 mots maximum. Produis une réponse finale autonome, sans aucune question, sans appel à répondre ou à confirmer. "
+        "Décide des détails réversibles avec des hypothèses explicites. Distingue vérifications, suggestions et blocages. En cas d’information manquante, donne le résultat partiel et le geste précis à faire, sans attendre de réponse. "
         "Ne consulte aucun autre contenu ni outil. Pas de commandes, d'accès à des fichiers ou liens, "
         "ni de contrôle physique. N'affirme jamais avoir vérifié Bambu Studio, la machine ou une notice. "
         "Le stock déclaré peut être périmé. Ne présume jamais une impression réussie ou une bobine en place. "
@@ -168,7 +188,7 @@ def codex(job,exe):
                     proc.communicate()
                     return False,'Codex a dépassé le délai. Vérifie son état avant de réessayer.',None
                 try:
-                    heartbeat(exe,busy=True)
+                    heartbeat(exe,busy=True,active=job)
                 except (OSError,ValueError):
                     pass
     for line in output.decode('utf-8','replace').splitlines():
@@ -196,6 +216,28 @@ def codex(job,exe):
             if line.startswith(('error: unexpected argument','error: invalid value','error: unknown feature','error: unrecognized')):
                 print(line[:140])
     return False,'Aucune réponse exploitable. '+why,usage
+
+def process_job(job,exe):
+    if job['kind']!='prepare':
+        return codex(job,exe)
+    def pulse():
+        try:
+            heartbeat(exe,True,active=job)
+        except (OSError,ValueError):
+            pass
+    sliced,report=preparation.prepare(job,source_file,pulse)
+    job['payload']['preparation']=report
+    pulse()
+    try:
+        ok,advice,usage=codex(job,exe)
+    except Exception:
+        ok,advice,usage=False,'Codex indisponible sur le PC.',None
+    if ok:
+        # A question cannot suspend the task or replace the measured result.
+        advice='\n'.join(line for line in advice.splitlines() if '?' not in line).strip()
+    if not advice:
+        advice='Aucun conseil supplémentaire.'
+    return sliced and ok,report+'\n\nContrôle Codex · '+advice,usage
 
 def flush():
     result=json.loads(protect(RESULT.read_bytes(),True))
@@ -236,7 +278,7 @@ def serve(once):
                 except (OSError,ValueError):
                     pass
                 try:
-                    ok,text,usage=codex(job,exe)
+                    ok,text,usage=process_job(job,exe)
                 except Exception:
                     ok,text,usage=False,'Impossible de démarrer le contrôle local. Vérifie Codex sur ton PC.',None
                 result=dict(op='finish',id=job['id'],lease=job['lease'],ok=ok,result=text,usage=usage)
@@ -271,6 +313,9 @@ def main(args):
     if SITE.endswith(".invalid"):
         sys.exit("Génère le relais avec STRATE_ORIGIN avant utilisation.")
     WORK.mkdir(exist_ok=True,parents=True)
+    if args==['--service']:
+        service.configure(SITE)
+        return 0
     if args==['--key']:
         setup()
     elif args==['--stop']:
