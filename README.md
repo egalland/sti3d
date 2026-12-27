@@ -63,7 +63,15 @@ npm run build
 npm run check:public
 ```
 
-Les tests JavaScript utilisent des exemples fictifs. Lancer `python -B -m unittest discover -s bridge` pour tester le collecteur hors ligne. Sous Windows, `pwsh -File tests/windows.ps1` complète les tests avec le bouton de mise à jour sur une copie de travail. Le contrôle `check:public` examine les fichiers indexés par Git. Relire le diff avant de publier.
+Les tests JavaScript utilisent des exemples fictifs. Lancer `python -B -m unittest discover -s bridge` pour tester le collecteur hors ligne. Sous Windows, `pwsh -File tests/windows.ps1` complète les tests avec le bouton de mise à jour sur une copie de travail.
+
+## Mettre à jour le dépôt public
+
+Chaque modification publiée inclut une mise à jour de ce README qui explique le changement et, si nécessaire, son utilisation. Une correction de stock ou l’ajout d’une impression reste dans l’atelier privé.
+
+1. Reporter les changements de code dans une copie publique distincte. Garder le catalogue vide et des exemples fictifs, y compris dans les tests et la documentation.
+2. Tester les modifications puis indexer explicitement les fichiers concernés et le README. Exécuter `npm run check:public`. Le contrôle refuse un README absent, vide, oublié dans le dossier de travail ou modifié uniquement par des espaces. Il recherche aussi les fichiers privés et des signes de secrets dans les contenus indexés.
+3. Relire `git diff --cached` pour repérer les informations personnelles que les règles automatiques ne détectent pas. Vérifier `git diff --cached --check`, créer un commit descriptif et confirmer la révision sur GitHub après l’envoi.
 
 Après une modification de `db/schema.ts`, exécuter `npm run db:generate` puis vérifier les nouvelles migrations sous `drizzle/`. La commande `npm run db:local` applique les migrations en attente à la base de développement. Les migrations déjà appliquées doivent être conservées.
 

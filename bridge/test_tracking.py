@@ -167,15 +167,16 @@ class TrackingTests(unittest.TestCase):
         self.assertTrue(job['partial'])
 
     def test_private_metadata_is_not_serialized(self):
-        job, = self.see(0, 'RUNNING', subtask_name={'bad': 'SECRET'},
-                        task_id='SECRET', subtask_id='SECRET', serial='SECRET', ip='SECRET',
-                        ams={'ams': [{'tray': [{'tag_uid': 'SECRET'}]}]},
-                        gcode_file='https://SECRET/plate_1.gcode?token=SECRET',
-                        device={'serial': 'SECRET'}, command='push_status', access_code='SECRET')
-        self.assertNotIn('SECRET', json.dumps([self.state, job]))
+        marker = 'SECRET'
+        job, = self.see(0, 'RUNNING', subtask_name={'bad': marker},
+                        task_id=marker, subtask_id=marker, serial=marker, ip=marker,
+                        ams={'ams': [{'tray': [{'tag_uid': marker}]}]},
+                        gcode_file=f'https://{marker}/plate_1.gcode?token={marker}',
+                        device={'serial': marker}, command='push_status', access_code=marker)
+        self.assertNotIn(marker, json.dumps([self.state, job]))
         self.assertEqual((job['name'], job['plate']), ('plate_1.gcode', '1'))
-        self.assertNotIn('SECRET', json.dumps(self.see(4, 'SECRET')))
-        self.assertNotIn('SECRET', json.dumps(self.state))
+        self.assertNotIn(marker, json.dumps(self.see(4, marker)))
+        self.assertNotIn(marker, json.dumps(self.state))
 
     def test_require_utc(self):
         with self.assertRaises(ValueError):

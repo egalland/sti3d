@@ -21,6 +21,15 @@ const patterns = [
   ['secret configuré', /(?:STRATE_(?:OWNER_EMAIL|PC_DIGEST|MARKET_PUBLIC_KEY|STUDIO_UPDATE|JOURNAL_CSV)|access_code|api_key|password)\s*[:=]\s*["'][^"'$\n]{5,}["']/i],
 ];
 const report = (name, reason) => { console.error(reason + ' — ' + name); process.exitCode = 1; };
+// Verify the staged README, even when another version exists in the working tree.
+// A clean index (e.g. a checkout in CI) still runs the privacy checks below.
+const staged = git(['diff', '--cached', '--name-only', '--no-renames', '-z', '--']).length > 0;
+const readmeDiff = git(['diff', '--cached', '--numstat', '--no-renames',
+  '--ignore-all-space', '--ignore-blank-lines', '--', 'README.md']).toString('utf8');
+if (!files.some(f => f.path === 'README.md') ||
+    (staged && !readmeDiff.split('\t').slice(0, 2).some(count => Number(count) > 0))) {
+  report('README.md', 'Mettre à jour et indexer la documentation avec les changements');
+}
 const blobs = git(['cat-file','--batch'], files.map(f => f.sha).join('\n') + '\n');
 let pos = 0;
 for (const {path, sha} of files) {
@@ -32,16 +41,13 @@ for (const {path, sha} of files) {
       /\.json$/i.test(path) && !allowedJson.test(path)) report(path, 'Fichier hors périmètre');
   const text = blobs.toString('utf8', stop + 1, pos - 1);
   if (text.includes('\0')) report(path, 'Binaire');
+  if (path === 'README.md' && !text.trim()) report(path, 'Documentation vide');
   if (path === 'scripts/empty.json' &&
       JSON.stringify(JSON.parse(text)) !== '{"models":[],"prints":[],"spools":[],"settings":{}}') {
     report(path, 'Le catalogue initial doit être vide');
   }
   if (/^drizzle\/.*\.sql$/.test(path) && /\binsert\s+into\b/i.test(text)) report(path, 'Migration contenant des données');
-  if (/^(?:app|bridge|extension|pc|windows|tests)\//.test(path) && !/test[._/]|^tests\//.test(path)) {
-    for (const [label, pattern] of patterns) if (pattern.test(text)) report(path, label);
-  } else {
-    for (const [label, pattern] of patterns.slice(0,3)) if (pattern.test(text)) report(path, label);
-  }
+  for (const [label, pattern] of patterns) if (pattern.test(text)) report(path, label);
 }
 if (!files.some(f => f.path === 'scripts/empty.json')) throw Error('Catalogue initial absent.');
 if (!process.exitCode) console.log(files.length + ' fichiers indexés contrôlés. Relire le diff avant publication.');
