@@ -67,6 +67,10 @@
 .st-ui .st-remove { margin-right:auto; }
 .st-inline,.st-end,.st-line,.st-summary,.st-tabs { display:flex; align-items:center; flex-wrap:wrap; gap:.625rem; }
 .st-inline { gap:0; flex-wrap:nowrap; }
+.st-flags {display:flex;align-items:center;gap:.75rem 1.6rem;flex-wrap:wrap}
+.st-swatch {display:grid;grid-template-columns:4rem minmax(0,1fr);align-items:end;gap:.5rem}
+.st-swatch input[type="color"] {cursor:pointer}
+@media(max-width:560px){.st-purchase .st-swatch {grid-column:1/-1}}
 .st-end { justify-content:flex-end; padding-top:.35rem; }
 .st-line { justify-content:space-between; }
 .st-summary, .st-ui .st-hint, .st-card footer, .st-event time, .st-count, .st-item p {
@@ -161,3 +165,25 @@
   .st-ui .st-hint {font-size:.85rem;}
   .st-row .st-icon {width:30px;}
 }
+
+.st-stock .st-slot{display:inline-block;background:var(--wash);color:var(--ink);font-size:.875rem;letter-spacing:0;padding:5px 9px;margin-right:.65rem;vertical-align:middle;border-radius:7px}
+.st-stock .st-weigh{color:var(--accent-text);font-weight:600;line-height:1.55;padding:.35rem 0;text-align:left}
+.st-stock .st-weigh:hover{text-decoration:underline}
+.st-card footer.st-line{margin:0;padding-bottom:0}
+.st-stock .st-live{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+.st-live i{display:inline-block;width:1em;height:1em;border-radius:50%;border:1px solid var(--line)}
+.st-stock .st-card .st-line h2{line-height:1.5}
+.st-stock .st-card .st-item p{font-size:1rem}
+.st-stock .st-balance{display:block;color:var(--muted);font-size:.87rem;line-height:1.55}
+.st-stock .st-count{display:flex;align-items:baseline;gap:.32rem;flex-wrap:wrap}
+.st-stock .st-count strong{font-variant-numeric:tabular-nums}
+.st-stock .st-form .st-field{font-size:.9rem}
+.st-stock .st-primary{background:var(--accent);border-color:var(--accent);color:white}
+.st-stock .st-primary:hover:not(:disabled){background:#d63e12}
+
+.st-stock .st-unweighed{display:flex;align-items:center;gap:.55rem;font-size:.925rem}
+.st-stock .st-unweighed input{width:1.1rem;height:1.1rem;min-height:0;flex-shrink:0}
+.st-stock .st-item p{overflow-wrap:anywhere}
+.st-stock .st-cards{align-items:stretch}
+.st-stock .st-card{grid-template-rows:auto 1fr auto}
+@media(min-width:1710px){.st-stock .st-cards{grid-template-columns:repeat(5,minmax(0,1fr))}.st-stock .st-card{padding:1rem}.st-stock .st-slot{padding:4px 7px;margin-right:.45rem}.st-stock .st-card .st-line h2{font-size:1.12rem}}

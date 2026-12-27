@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Strate 3D pour MakerWorld",
+  "description": "Ajoute des modèles MakerWorld à ta collection Strate 3D privée, avec leur profil d’impression et les estimations disponibles.",
+  "version": "1.4.0",
+  "minimum_chrome_version": "110",
+  "permissions": ["storage"],
+  "optional_permissions": ["nativeMessaging"],
+  "host_permissions": [
+    "https://makerworld.com/*",
+    "https://www.makerworld.com/*",
+    "https://strate.example.invalid/*"
+  ],
+  "action": {
+    "default_title": "Strate 3D pour MakerWorld",
+    "default_popup": "popup.html"
+  },
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://makerworld.com/*", "https://www.makerworld.com/*"],
+      "js": ["extract.js", "scroll.js", "profile.js", "maker.js", "bambu.js", "tasks.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://strate.example.invalid/*"],
+      "js": ["receiver.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

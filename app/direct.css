@@ -1,0 +1,38 @@
+.brand .dx-version,.dx-version{display:inline-flex;align-items:center;margin-left:9px;padding:4px 7px;border-radius:6px;line-height:1.05;font-size:12px;letter-spacing:-.02em;color:var(--accent-text);background:var(--accent-wash);font-weight:650;white-space:nowrap}
+.top .machine{position:relative}
+.dx-led,.dx-label i{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--muted);flex-shrink:0}
+.dx-led.dx-on,.dx-label.dx-on i{background:#17ac72;box-shadow:0 0 0 3px #23b67b20}
+.dx-panel{padding:clamp(17px,2.4vw,32px);border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:var(--shade);display:grid;gap:21px;margin:0 0 18px;font-size:.94rem}
+.dx-panel :is(h2,h3,p){margin:0}
+.dx-panel :is(small,p),.dx-bottom{font-size:.84rem;color:var(--muted);line-height:1.5;font-weight:400;letter-spacing:-.014em}
+.dx-top,.dx-product,.dx-topline,.dx-label,.dx-bottom,.dx-bottom span,.dx-progress,.dx-title,.dx-slots,.dx-slots>div,.dx-info,.dx-alert{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dx-top,.dx-progress,.dx-title,.dx-bottom{justify-content:space-between}
+.dx-product{gap:14px}.dx-product h2{font-size:clamp(1.1rem,2.2vw,1.55rem)}
+.dx-icon{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:var(--accent-wash);color:var(--accent-text)}
+.dx-topline{gap:7px}.dx-label{font-size:.82rem;font-weight:550;border-radius:999px;background:var(--bg);padding:6px 12px}
+.dx-label.dx-on{background:#20b37414;color:light-dark(#116744,#83e6b9)}
+.dx-info{padding:17px;border-radius:12px;background:var(--bg);flex-wrap:nowrap;align-items:flex-start;gap:12px}
+.dx-info>svg,.dx-trays a{color:var(--accent-text)}
+.dx-info p{max-width:90ch;color:var(--ink);font-size:.92rem}
+.dx-body{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+.dx-print,.dx-temps{background:var(--bg);border-radius:13px;padding:20px;align-content:center}
+.dx-title h3{overflow-wrap:anywhere;letter-spacing:-.035em;font-size:1.24rem}
+.dx-title b,.dx-progress span,.dx-trays a{font-size:.86rem}
+.dx-progress{margin-top:13px;align-items:baseline}.dx-progress strong{font-size:2.1rem;letter-spacing:-.05em}
+.dx-print progress{width:100%;height:8px;display:block;margin:7px 0 12px;overflow:hidden;border:0;border-radius:8px;appearance:none;background:var(--line);accent-color:var(--accent)}
+.dx-print progress::-webkit-progress-bar{background:var(--line)}
+.dx-print progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
+.dx-print .dx-alert{color:var(--accent-text);margin-top:10px}
+.dx-temps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dx-temps b{display:block;font-size:clamp(1.05rem,2vw,1.65rem);letter-spacing:-.05em;margin-top:3px}
+.dx-trays{grid-column:1/-1;display:grid;gap:13px;margin-top:4px}
+.dx-trays h3{font-size:1rem}
+.dx-slots>div{min-width:120px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:.87rem;gap:7px}
+.dx-slots i{width:16px;height:16px;border:1px solid #80808050;border-radius:50%}
+.dx-bottom{border-top:1px solid var(--line);padding-top:14px}.dx-bottom span{gap:7px}
+.dx-legacy{border:1px solid var(--line);background:var(--paper);border-radius:13px;padding:16px 21px;margin-top:18px}
+.dx-legacy>summary{cursor:pointer;font-size:.89rem;font-weight:500}.dx-legacy[open]>summary{margin-bottom:20px}
+@media(min-width:891px) and (max-width:1350px){.top .topInner nav{gap:1vw}.top .topInner .machine>span{display:none}.top .topInner{gap:1.4vw}.top nav a{gap:5px}}
+@media(max-width:890px){.dx-body{grid-template-columns:1fr;gap:10px}.dx-temps,.dx-print{padding:15px}.dx-temps{gap:6px}.dx-panel{gap:16px}.dx-temps small{font-size:.76rem}}
+@media(max-width:540px){.top .machine span{display:none}.top .machine{margin-right:0;gap:5px;padding:8px}.dx-topline{justify-content:space-between}.dx-panel>.dx-top .dx-topline{width:100%}.dx-slots>div{flex:1 1 124px}.dx-bottom{gap:4px}.dx-temps small svg{display:none}.dx-panel .dx-info p{font-size:.86rem}.brand .dx-version{font-size:11px;padding:4px 5px;margin-left:6px}}
+@media(max-width:370px){.top .utilities{gap:0}.top .brand{font-size:1.15rem}.top .brand img{width:29px;height:29px;margin-right:5px}.dx-temps b{font-size:.95rem}}

@@ -116,3 +116,38 @@ test("Invalid or ambiguous fields are rejected before merge", () => {
   assert.throws(() => entry({ ...rows[0], makerworld:"https://makerworld.com.example.org" }));
   assert.throws(() => entry({ ...rows[0], qty:0 }));
 });
+
+test("A forecast never turns into consumption just by closing a task", () => {
+  const active = summary([rows[2]],settings);
+  assert.equal(active.subtotal.total,null);
+  const closed = entry({...rows[2],status:"success",display:"1h",forecast:"2h"});
+  const t = summary([closed],settings);
+  assert.equal(t.estimates.count,0);
+  assert.equal(t.material.total,null);
+  assert.equal(t.complete.count,0);
+  assert.equal(t.electricity.total,0.03);
+  assert.equal(t.elapsed.total,3600);
+});
+
+test("Supplemental CSV fills only blank estimates and respects manual corrections", () => {
+  const data = csvHeader + ";poids_estime_g;matiere;confiance\n" +
+    '2024-01-02;09:05;X;2;1,5h;Réussi;"Test; ""deux""";3.25;PLA;Moyenne';
+  const supplement = parseCSV(data);
+  const updated = mergeRows(first,supplement);
+  assert.equal(updated.enriched,1);
+  assert.equal(updated.added,0);
+  assert.equal(mergeRows(updated.db,supplement).skipped,1);
+  const result = summary(updated.db.journal,settings);
+  assert.equal(result.uncertain.total,3.25);
+  assert.equal(result.grams.total,null);
+  assert.equal(result.estimates.total,3.25);
+  assert.equal(result.material.total,3.25*22/1000);
+  const empty = {...rows[1],edited:true};
+  assert.equal(mergeRows({...base,journal:[empty]},supplement).enriched,0);
+  const measured=summary([{...supplement[0],g:2}],settings);
+  assert.equal(measured.uncertain.total,null);
+  assert.equal(measured.estimates.total,null);
+  assert.equal(measured.grams.total,2);
+  assert.equal(measured.material.total,2*22/1000);
+  assert.throws(()=>parseCSV(data.replace("Moyenne","autre")));
+});

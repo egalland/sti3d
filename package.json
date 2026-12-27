@@ -7,11 +7,13 @@
   },
   "scripts": {
     "init": "node scripts/init.mjs",
+    "instance": "node scripts/instance.mjs",
+    "check:public": "node scripts/check-public.mjs",
     "predev": "npm run db:local",
     "dev": "node scripts/run-framework.mjs dev",
     "prebuild": "npm run init",
     "build": "node scripts/run-framework.mjs build",
-    "test": "node --test app/backup.test.mjs app/geometry/geometry.test.mjs app/metrics.test.mjs app/journal.test.mjs app/profit.test.mjs app/stock.test.mjs",
+    "test": "node --test \"app/*.test.mjs\" \"app/geometry/*.test.mjs\" \"tests/*.test.cjs\"",
     "db:generate": "drizzle-kit generate",
     "db:local": "npm run init && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --local --persist-to .wrangler/state --config .sites-runtime/local.json"
   },
@@ -20,7 +22,8 @@
     "lucide-react": "^1.31.0",
     "next": "16.3.4",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "three": "0.180.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",

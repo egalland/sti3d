@@ -1,32 +1,47 @@
 'use client'
-import React,{useEffect,useRef,useState} from 'react'
-import {Box,ChartNoAxesColumn,Calculator,Printer,Settings2,Moon,Sun,Plus,X,LoaderCircle,CloudCheck,Settings,Layers3,Menu,BookOpen,Upload,ChevronRight,CloudOff,RefreshCw} from 'lucide-react'
-import Collection,{Spool,version} from './Collection'
-import {loadDb,persist,history,defaults} from './data'
+import React,{useEffect,useRef,useState,useEffectEvent,useLayoutEffect} from 'react'
+import {Box,ChartNoAxesColumn,Calculator,Settings2,Moon,Sun,Plus,X,LoaderCircle,CloudCheck,Layers3,Menu,BookOpen,Upload,CloudOff} from 'lucide-react'
+import Collection,{Spool} from './Collection'
+import {loadDb,persist} from './data'
 import {Stock,Record} from './Stock.jsx'
 import Stats from './Stats'
-import Journal,{JournalEdit,JournalImport} from './Journal.jsx'
+import Journal,{JournalEdit,JournalImport,PlatePreview} from './Journal.jsx'
 import {remember} from './journal.js'
+import AutoSync from './AutoSync.jsx'
+import {MakerBridge} from './MakerWorld.jsx'
 import Profit from './Profit.jsx'
+import Market from './Market.jsx'
+import {Store,ListChecks} from 'lucide-react'
+import Atelier from './Atelier.jsx'
+import Direct,{useDirect} from './Direct.jsx'
+import {liveInventory} from './live-x2d.js'
+import {versionLabel} from './release.js'
 import {mountBridge} from './bridge'
 import Detail from './Detail'
 import {Import,Preferences} from './Manage'
+import './design.css'
 
-const pages=[['collection','Collection',Box],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Rentabilité',Calculator]]
+const pages=[['collection','Collection',Box],['file','File',ListChecks],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Coûts et rentabilité',Calculator],['etsy','Veille Etsy',Store]]
 function PrinterPanel({db,onSnapshot,onRecord}){
   const mount=useRef(null)
-  const actions=useRef();actions.current={onSnapshot,onRecord}
-  useEffect(()=>mountBridge(mount.current,{saved:db.live,onSnapshot:d=>actions.current.onSnapshot(d),onRecord:j=>actions.current.onRecord(j),recordedIds:[...db.prints,...(db.journal||[])].map(p=>p.jobId).filter(Boolean)}),[])
+  const snapshot=useEffectEvent(onSnapshot)
+  const record=useEffectEvent(onRecord)
+  const initial=useRef(db)
+  useEffect(()=>{
+    const source=initial.current
+    return mountBridge(mount.current,{saved:source.live,onSnapshot:d=>snapshot(d),onRecord:j=>record(j),recordedIds:[...source.prints,...(source.journal||[])].map(p=>p.jobId).filter(Boolean)})
+  },[])
   return <div ref={mount}/>
 }
 function Modal({wide,close,children}){
   const ref=useRef()
+  const dismiss=useEffectEvent(close)
   useEffect(()=>{
     const dialog=ref.current,previous=document.activeElement,old=document.body.style.overflow
     document.body.style.overflow='hidden'
     dialog.querySelector('button')?.focus({preventScroll:true})
     function key(e){
-      if(e.key==='Escape'&&!document.fullscreenElement&&!e.defaultPrevented)close()
+      if(e.key==='Escape'&&!document.fullscreenElement&&!e.defaultPrevented)dismiss()
       if(e.key!=='Tab')return
       const items=Array.from(dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select,textarea,a[href],[tabindex="0"]')).filter(el=>el.offsetParent)
       const first=items[0],last=items.at(-1)
@@ -45,31 +60,61 @@ function Modal({wide,close,children}){
 export default function Studio(){
   const [doc,setDoc]=useState(null), [busy,setBusy]=useState(false),[error,setError]=useState(''),[offline,setOffline]=useState(false)
   const [page,setPage]=useState('collection'), [modal,setModal]=useState(null),[dark,setDark]=useState(false)
+  const [navOpen,openNav]=useState(false)
+  useEffect(()=>{
+    if(!navOpen)return
+    const close=e=>{if(e.key==='Escape'||e.type==='pointerdown'&&!e.target.closest('.studio-nav'))openNav(false)}
+    document.addEventListener('keydown',close);document.addEventListener('pointerdown',close)
+    return ()=>{document.removeEventListener('keydown',close);document.removeEventListener('pointerdown',close)}
+  },[navOpen])
+  const [inventory,setInventory]=useState(null)
+  const feed=useDirect(page)
+  const currentInventory=liveInventory(feed.current)||inventory
+  const [planning,plan]=useState(null)
+  const [installed,detected]=useState('')
   const [toast,setToast]=useState(''), [drag,setDrag]=useState(false)
   const [ui,setUI]=useState({q:'',favorites:false,list:false,category:'',status:'',source:'',material:'',tag:'',sort:0})
   const timer=useRef(),cur=useRef(),saving=useRef(false),dialog=useRef(),dragDepth=useRef(0)
-  dialog.current=modal
+  useLayoutEffect(()=>{dialog.current=modal},[modal])
   function notify(message){setToast(message);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(''),4100)}
   function replace(result){cur.current=result;setDoc(result);setOffline(false);setError('')}
   async function refresh(initial=false){
     if(saving.current||(!initial&&(dialog.current||document.hidden||document.activeElement?.closest('form'))))return
     const before=cur.current
     try{
-      const data=await loadDb(initial?'':'?after='+(before?.rev||0))
+      let data=await loadDb(initial?'':'?after='+(before?.rev||0))
       if(before!==cur.current||saving.current)return
+      if(data?.pendingStudioImport && initial && !before){
+        // A concurrent tab may already have saved the same update. In that case
+        // reload its revision, never overwrite it with an older snapshot.
+        saving.current=true
+        try {data={db:data.db,rev:await persist(data.db,data.rev)}}
+        catch {data=await loadDb();if(data?.pendingStudioImport)notify("Le relevé Bambu est chargé. Sa sauvegarde reste à confirmer.")}
+        finally {saving.current=false}
+      }
       if(data&&(initial||(!dialog.current&&data.rev>(before?.rev??0))))replace(data)
       setOffline(false)
     }catch(e){if(!before)setError(e.message);setOffline(true)}
   }
+  const refreshPage=useEffectEvent(refresh)
   useEffect(()=>{
-    refresh(true)
-    setDark(localStorage.getItem('strate-theme')==='dark')
-    const focus=()=>refresh(),interval=setInterval(focus,30000)
+    let active=true
+    queueMicrotask(()=>{
+      if(!active)return
+      refreshPage(true)
+      setDark(localStorage.getItem('strate-theme')==='dark')
+      route()
+    })
+    const focus=()=>refreshPage()
     window.addEventListener('focus',focus)
     function route(){const hash=location.hash.slice(1);setPage([...pages.map(p=>p[0]),'printer'].includes(hash)?hash:'collection');setModal(null);window.scrollTo(0,0)}
-    route();window.addEventListener('hashchange',route)
-    return ()=>{clearInterval(interval);window.removeEventListener('focus',focus);window.removeEventListener('hashchange',route)}
+    window.addEventListener('hashchange',route)
+    return ()=>{active=false;window.removeEventListener('focus',focus);window.removeEventListener('hashchange',route)}
   },[])
+  useEffect(()=>{
+    const interval=setInterval(()=>refreshPage(),page==='stock'?12000:30000)
+    return ()=>clearInterval(interval)
+  },[page])
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
   const db=doc?.db
   async function save(next){
@@ -89,8 +134,10 @@ export default function Studio(){
   const settings=()=>setModal({kind:'settings'})
   const editJournal=row=>setModal({kind:'entry',row})
   const importJournal=file=>setModal({kind:'csv',file})
-  const ctx={db,save,notify,update,close,openModel,openImport,record,editJournal,importJournal}
-  const low=db?.spools.filter(s=>!s.archived&&s.remaining<=db.settings.low).length||0
+  const previewPlate=(row,image)=>setModal({kind:'preview',row,image})
+  const planModel=(m,v)=>{close();plan({m,v});location.hash='file'}
+  const ctx={db,save,notify,update,close,openModel,openImport,record,editJournal,importJournal,previewPlate,planModel}
+  const low=db?.spools.filter(s=>!s.archived&&!s.incoming&&s.remaining!=null&&s.remaining<=db.settings.low).length||0
   useEffect(()=>{
     const over=e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()}
     const enter=e=>{if(e.dataTransfer?.types.includes('Files')&&db&&!modal){dragDepth.current++;setDrag(true)}}
@@ -110,31 +157,42 @@ export default function Studio(){
   },[db,modal])
   if(!db)return <main className="loading"><img src="/favicon.svg" width="48" height="48" alt=""/><h2>Strate 3D</h2>{error?<><p>{error}</p><button className="btn" onClick={()=>refresh(true)}>Réessayer</button></>:<LoaderCircle className="spin"/>}</main>
   return <>
-    <header className="top"><div className="wrap topInner">
-      <a className="brand" href="#collection"><img src="/favicon.svg" alt="" width="34" height="34"/>Strate <b>3D</b></a>
-      <nav>{pages.map(([key,title,Icon])=><a key={key} href={'#'+key} aria-current={page===key?'page':undefined}><Icon size={18}/>{title}{key==='stock'&&low>0&&<em>{low}</em>}</a>)}</nav>
+    <header className="top studio-nav"><div className="wrap topInner">
+      <a className="brand" href="#collection" onClick={()=>openNav(false)}><img src="/favicon.svg" alt="" width="34" height="34"/>Strate <b>3D</b><span title="Version du site" className="dx-version">{versionLabel}</span></a>
+      <nav id="studio-links" className={navOpen?'is-open':''} aria-label="Navigation principale">
+        {pages.map(([key,title,Icon])=><a key={key} href={'#'+key} aria-label={key==='profit'?title:undefined} aria-current={page===key?'page':undefined} onClick={()=>openNav(false)}>
+          <Icon size={18}/>{key==='profit'?'Coûts':title}{key==='stock'&&low>0&&<em>{low}</em>}
+        </a>)}
+      </nav>
       <div className="utilities">
-        <a className={'machine '+(page==='printer'?'current':'')} href="#printer" title="Imprimante et suivi local"><Printer size={18}/><span>X2D Combo</span></a>
+        <a className={'machine '+(page==='printer'?'current':'')} href="#printer" onClick={()=>openNav(false)} aria-label="Suivi X2D" title={'Suivi X2D · '+(feed.loading?'Vérification…':feed.short)}><i className={'dx-led '+(feed.current?'dx-on':'')}/><span>X2D<span className="nav-combo"> Combo</span></span></a>
         <span className="vr"/>
         <button className="icon" title={dark?'Mode clair':'Mode sombre'} onClick={()=>{localStorage.setItem('strate-theme',dark?'light':'dark');setDark(!dark)}}>{dark?<Sun/>:<Moon/>}</button>
-        <button className="icon" title="Réglages et sauvegardes" onClick={settings}><Settings/></button>
+        <button className="icon" title="Réglages et sauvegardes" onClick={()=>{openNav(false);settings()}}><Settings2/></button>
+        <button className="icon menu-toggle" aria-label={navOpen?'Fermer le menu':'Ouvrir le menu'} aria-expanded={navOpen} aria-controls="studio-links" onClick={()=>openNav(!navOpen)}>{navOpen?<X/>:<Menu/>}</button>
       </div>
     </div></header>
-    <main className="wrap main">
+    <main className={"wrap main studio-page page-"+page}>
       {offline&&<div className="warning"><CloudOff size={17}/>Synchronisation interrompue.<button className="btn" onClick={()=>refresh(true)}>Recharger</button></div>}
-      {page!=='collection'&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
-      {page==='collection'&&<Collection {...ctx} ui={ui} setUI={setUI}/>}
+      {!['collection','file','stock'].includes(page)&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
+      {page==='printer'&&<Direct feed={feed}/>}
+      <AutoSync {...{db,save,cur,saving,dialog,replace,notify,setInventory,installed}} visible={page==='journal'||page==='printer'}/>
+      <MakerBridge {...{db,save,notify,saving,dialog,modal,detected}}/>
+      {page==='collection'&&<Collection {...ctx} installed={installed} ui={ui} setUI={setUI}/>}
+      {page==='file'&&<Atelier {...ctx} feed={feed} inventory={currentInventory} planning={planning} consume={()=>plan(null)}/>}
       {page==='journal'&&<Journal {...ctx} settings={settings}/>}
       {page==='stats'&&<Stats db={db} openModel={openModel} onRecord={()=>record()} onSettings={settings}/>}
-      {page==='stock'&&<Stock {...ctx}/>}
+      {page==='stock'&&<Stock {...ctx} inventory={currentInventory||db.live} feed={feed} dark={dark}/>}
       {page==='profit'&&<Profit {...ctx}/>}
-      {page==='printer'&&<PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save(remember(db,live)))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/>}
-      <footer><span><Layers3 size={15}/> Strate 3D</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
+      {page==='etsy'&&<Market {...ctx}/>}
+      {page==='printer'&&<details className="dx-legacy"><summary>Importer un ancien relevé local</summary><PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save(remember(db,live)))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/></details>}
+      <footer><span><Layers3 size={15}/> Strate 3D · {versionLabel}</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
     </main>
     {modal&&<Modal key={modal.kind} close={close} wide={modal.kind==='detail'}>
       {modal.kind==='detail'&&<Detail {...ctx} model={db.models.find(m=>m.id===modal.id)} initial={modal.tab}/>}
-      {modal.kind==='import'&&<Import {...ctx} target={modal.modelId} files={modal.files} onDone={()=>{setUI(u=>({...u,q:'',favorites:false,category:'',status:'',source:'',material:'',tag:''}));location.hash='collection';close()}}/>}
+      {modal.kind==='import'&&<Import {...ctx} target={modal.modelId} files={modal.files} onDone={()=>{setUI(u=>({...u,maker:false,availability:'',q:'',favorites:false,category:'',status:'',source:'',material:'',tag:''}));location.hash='collection';close()}}/>}
       {modal.kind==='settings'&&<Preferences {...ctx} rev={doc.rev}/>}
+      {modal.kind==='preview'&&<PlatePreview row={modal.row} image={modal.image}/>}
       {modal.kind==='entry'&&<JournalEdit {...ctx} row={modal.row}/>}
       {modal.kind==='csv'&&<JournalImport {...ctx} file={modal.file}/>}
       {modal.kind==='record'&&<Record {...ctx} {...modal}/>}

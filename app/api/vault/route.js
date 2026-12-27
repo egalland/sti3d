@@ -1,10 +1,12 @@
 import {env} from "cloudflare:workers";
 import {validate} from "../../backup";
+import {publishRevision} from "../revisions.js";
+import {studioUpdate} from "../../studioImport.js";
 import {initializeJournal} from "../../journal.js";
 import {denied,headers,json} from "../access";
 export const dynamic = "force-dynamic";
 export async function GET(request){
-  const guard = denied(request); if(guard)return guard;
+  const guard = await denied(request); if(guard)return guard;
   const query = new URL(request.url).searchParams;
   if(query.has("log")){
     const result = await env.DB.prepare("SELECT rev, time FROM snapshots ORDER BY rev DESC LIMIT 50").all();
@@ -23,10 +25,14 @@ export async function GET(request){
   const body=await env.BUCKET.get(last.object);
   if(!body)return json({error:"Sauvegarde introuvable."},503);
   const db=await body.json();
-  return json({rev:last.rev,db:query.has("rev")?db:initializeJournal(db,env.STRATE_JOURNAL_CSV)});
+  if(query.has("rev"))return json({rev:last.rev,db});
+  const current=initializeJournal(db,env.STRATE_JOURNAL_CSV);
+  // Do not reapply the historical correction after a deliberate backup restore.
+  const updated=last.rev===1 ? await studioUpdate(current,env.STRATE_JOURNAL_CSV,env.STRATE_STUDIO_UPDATE) : current;
+  return json({rev:last.rev,db:updated,...(updated!==current?{pendingStudioImport:true}:{})});
 }
 export async function POST(request){
-  const guard=denied(request);if(guard)return guard;
+  const guard=await denied(request);if(guard)return guard;
   if(Number(request.headers.get("content-length"))>16*1024*1024)return json({error:"Base trop volumineuse."},413);
   let db,rev;
   try{
@@ -34,16 +40,6 @@ export async function POST(request){
     if(!Number.isSafeInteger(rev)||rev<0)throw Error("Révision invalide.");
     validate(db);
   }catch(e){return json({error:e.message},400)}
-  const key="revisions/"+crypto.randomUUID()+".json";
-  const time=new Date().toISOString();
-  await env.BUCKET.put(key,JSON.stringify(db));
-  // One conditional insert serializes competing writes; files are immutable.
-  const result=await env.DB.prepare(
-    "INSERT OR IGNORE INTO snapshots(rev, object, time) SELECT ?,?,? WHERE (SELECT COALESCE(MAX(rev),0) FROM snapshots)=?"
-  ).bind(rev+1,key,time,rev).run();
-  if(!result.meta.changes){
-    await env.BUCKET.delete(key);
-    return json({error:"Une autre session a enregistré des changements. Actualise avant de réessayer."},409);
-  }
-  return json({rev:rev+1,time});
+  const saved=await publishRevision(env,db,rev);
+  return saved?json(saved):json({error:"Une autre session a enregistré des changements. Actualise avant de réessayer."},409);
 }

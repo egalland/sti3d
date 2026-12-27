@@ -1,6 +1,7 @@
 import {validate} from './backup.js'
 import {mergeRows} from './journal.js'
-export const defaults={kg:20,kwh:0.20,watts:110,low:150,machine:null,since:"",lifetime:5000,maintenance:0.10,fee:10,fixed:0.30,pack:0.60,margin:30,labour:0,loss:0}
+import {fallbackCosts} from './profit.js'
+export const defaults={...fallbackCosts,low:150,since:""}
 export const sources=['ChatGPT','Personnel','Externe']
 export const states={todo:'À imprimer',printing:'En cours',success:'Réussi',failed:'Échoué',archived:'Archivé'}
 export const categories=['Accessoires','Décoration','Figurines','Outillage','Véhicules','Autres']
@@ -18,7 +19,7 @@ export function duration(sec){
 export const shortDate=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})
 export const baseName=name=>name.replace(/(\.gcode)?\.[^.]+$/i,'').replace(/_/g,' ')
 export const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('')
-export const fileUrl=d=>d.seed?'/seed/'+d.hash+(d.type==='image/webp'?'.webp':'.bin'):'/api/blob?hash='+d.hash
+export const fileUrl=d=>d.seed?'/api/seed?file='+d.hash+(d.type==='image/webp'?'.webp':'.bin'):'/api/blob?hash='+d.hash
 export async function read(d){
   const r=await fetch(fileUrl(d))
   if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Fichier indisponible · '+d.name)
@@ -26,7 +27,7 @@ export async function read(d){
   if(d.seed&&d.gzip&&blob.size===d.size+68){
     const {unpack}=await import('./geometry/delta.js')
     blob=await unpack(blob,async key=>{
-      const response=await fetch('/seed/'+key+'.bin')
+      const response=await fetch('/api/seed?file='+key+'.bin')
       if(!response.ok)throw Error('Base 3MF indisponible.')
       return new File([await response.blob()],'base.3mf')
     })
@@ -59,7 +60,7 @@ export async function loadDb(query=''){
   const result=await r.json()
   if(!result.rev){
     if(query)return null
-    const seed=await fetch('/seed/index.json',{cache:'no-store'})
+    const seed=await fetch('/api/seed?file=index.json',{cache:'no-store'})
     if(!seed.ok||!seed.headers.get('content-type')?.includes('json'))throw Error('Catalogue initial indisponible.')
     result.db=await seed.json()
     if(result.initial?.journal && !result.db.journalInitialized){

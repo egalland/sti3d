@@ -71,9 +71,9 @@ def subscribe(sock, serial, code):
     return topic
 
 
-def reports(sock, topic):
+def reports(sock, topic, keep_running=lambda: True):
     last_ping = last_frame = time.monotonic()
-    while True:
+    while keep_running():
         now = time.monotonic()
         if now - last_frame > 50:
             raise TimeoutError('Flux interrompu.')

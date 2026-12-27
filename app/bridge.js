@@ -103,7 +103,7 @@ function renderPanel(d) {
 
 export function mountBridge(container,{onRecord,onSnapshot,saved,recordedIds=[]}={}) {
   container.innerHTML=`<style>${styles}</style><section class="s3link">
-    <div class="s3row"><div class="s3block"><h2>Bambu Lab X2D</h2>
+    <div class="s3row"><div class="s3block"><h2>Import manuel · Bambu Lab X2D</h2>
       <span class="s3note">Combo avec AMS · Réseau local · Lecture seule</span></div>
       <a class="s3action" href="/bridge/agent.zip" download="Strate3D-Agent.zip">Télécharger l’agent Windows</a></div>
     <div class="s3panel">
@@ -117,11 +117,11 @@ export function mountBridge(container,{onRecord,onSnapshot,saved,recordedIds=[]}
       <p class="s3note" data-policy></p>
       <p role="status" class="s3none s3fault"></p>
     </div>
-    <details><summary>Configurer le suivi sous Windows</summary><ol>
+    <details><summary>Lire un ancien fichier sans le journal automatique</summary><ol>
       <li>Installe Bambu Studio et Python 3.10 ou plus récent. Décompresse l’agent et lance <strong>Demarrer.cmd</strong>.</li>
       <li>Sur le PC, saisis l’adresse IP locale de la X2D, son numéro de série et le code LAN affiché par la machine. Ces données restent sur ton PC.</li>
       <li>Dès qu’un état arrive, sélectionne <strong>%LOCALAPPDATA%\\Strate3D\\strate-live.json</strong> dans Edge ou Chrome. Garde cet onglet ouvert pour le suivi. L’import ponctuel accepte aussi une copie du relevé.</li>
-    </ol><p class="s3note">Le journal ne couvre que les travaux observés. La lecture dépend du micrologiciel et des données MQTT disponibles. Aucun accès à l’historique Bambu Cloud ou à la caméra. Pour la vidéo, utilise Bambu Handy ou Bambu Studio.</p></details>
+    </ol><p class="s3note">Le fichier local contient les travaux observés. Pour les tâches manquées, utilise « Synchroniser Bambu » dans le journal. Pour la vidéo, utilise Bambu Handy ou Bambu Studio.</p></details>
     <div class="s3block"><h3>Impressions observées</h3>
       <p class="s3note">Valide chaque impression avant de l’ajouter au bilan. Les intervalles observés peuvent inclure des pauses et ne donnent pas le temps exact ni la quantité consommée.</p>
       <div data-jobs></div>
@@ -142,7 +142,7 @@ export function mountBridge(container,{onRecord,onSnapshot,saved,recordedIds=[]}
     const age=data?Date.now()-Date.parse(data.at):Infinity
     const fresh=handle&&age>=-5000&&age<60000
     const label=get('[data-status]')
-    label.textContent=fresh?'Suivi local actif':handle?'En attente d’un relevé récent':data?'Dernier relevé enregistré':'Suivi désactivé'
+    label.textContent=fresh?'Lecture du fichier active':handle?'En attente d’un relevé récent':data?'Dernier relevé enregistré':'Aucun fichier sélectionné'
     label.classList.toggle('s3signal',!!fresh)
     get('time').textContent=data?date(data.at):''
     watch.textContent=handle?'Arrêter le suivi':'Suivre le fichier local'

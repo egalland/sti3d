@@ -1,4 +1,5 @@
 import { attempts, figure, isDone } from "./journal.js";
+import { priceJournalRows } from "./stockPrices.js";
 
 // Dates are civil days in the workshop. UTC arithmetic here avoids shifting a
 // printed date when the collection is opened in another time zone.
@@ -15,7 +16,6 @@ const monday = day => offsetDate(day, -(new Date(day).getUTCDay() + 6) % 7);
 const midnight = day => Date.parse(day) - Number(hourParis.format(new Date(day))) * 3600000;
 const countBy = (list, test) => list.reduce((n, item) => n + Number(test(item)), 0);
 
-
 export function sumField(jobs, key) {
   let total = 0, count = 0;
   for (const job of jobs) {
@@ -28,58 +28,75 @@ export function sumField(jobs, key) {
 
 export function production(db, today = parisDate()) {
   const since = validDate(db.settings?.since) && db.settings.since <= today ? db.settings.since : null;
-  const jobs = attempts(db).filter(job =>
+  const jobs = priceJournalRows(db,attempts(db)).filter(job =>
     isDone(job) && validDate(job.date) && job.date <= today && (!since || job.date >= since)
-  ).map(job => figure(job, db.settings));
+  ).map(job => {
+    const r = figure(job, db.settings);
+    // Keep measurements and estimates separate. Only a completed success
+    // without a measurement can use the estimated mass selected by figure().
+    return {
+      ...r,
+      knownGrams: r.projectedMaterial ? r.estimatedG : r.g,
+      knownCost: r.cost ?? r.subtotal,
+      costEstimated: r.costEstimated || (r.projectedMaterial && known(r.filamentCost)) ||
+        (known(r.estimatedKwh) && known(r.energyCost)),
+    };
+  });
   const models = new Map(db.models.map(m => [m.id, m]));
   const totals = new Map();
   const byDay = new Map();
   const pairs = [];
-  let pieces = 0, quantities = 0;
+  let pieces = 0, unknownQuantities = 0;
   for (const job of jobs) {
+    if (!byDay.has(job.date)) byDay.set(job.date, []);
+    byDay.get(job.date).push(job);
+    let qty = 0;
+    if (job.status === "success") {
+      if (Number.isSafeInteger(job.qty) && job.qty > 0) qty = job.qty;
+      else unknownQuantities++;
+      pieces += qty;
+      if (known(job.s) && known(job.estimatedS) && job.estimatedS > 0) pairs.push(job);
+    }
     const model = models.get(job.modelId);
-    const group = job.modelId || "external:" + job.title;
+    const group = model ? job.modelId : "external:" + job.title;
     const entry = totals.get(group) || {
-      id: group, name: model?.name || job.title || "Modèle non renseigné", pieces: 0, cost: 0, priced: 0, count: 0,
+      id: group, name: model?.name || job.title || "Sans titre", pieces: 0, cost: 0, priced: 0, count: 0,
     };
     entry.count++;
+    entry.pieces += qty;
     if (known(job.cost)) {
       entry.cost += job.cost;
       entry.priced++;
     }
-    if (job.status === "success") {
-      const qty = Number.isInteger(job.qty) && job.qty > 0 ? job.qty : 0;
-      if (qty) quantities++;
-      pieces += qty;
-      entry.pieces += qty;
-      // Only compare completed runs against their saved estimate. A cancelled
-      // run would artificially lower the measured production time.
-      if (known(job.s) && known(job.estimatedS) && job.estimatedS > 0) pairs.push(job);
-    }
     totals.set(group, entry);
-    if (!byDay.has(job.date)) byDay.set(job.date, []);
-    byDay.get(job.date).push(job);
   }
 
   const seconds = sumField(jobs, "s");
-  const grams = sumField(jobs, "g");
+  const elapsed = sumField(jobs, "elapsed");
+  const displayed = sumField(jobs.filter(j => j.durationKind === "displayed"), "displayedS");
+  const observedTime = sumField(jobs, "retainedObservedS");
+  const incompleteTime = countBy(jobs, j => j.autoSeq != null && j.partial && j.elapsed == null);
+  const grams = sumField(jobs, "knownGrams");
+  const measuredGrams = sumField(jobs, "g");
+  const estimatedGrams = sumField(jobs.filter(j => j.projectedMaterial), "estimatedG");
   const energy = sumField(jobs, "kwh");
   const projected = sumField(jobs.filter(j => !known(j.kwh)), "estimatedKwh");
-  const cost = sumField(jobs, "cost");
+  const cost = sumField(jobs, "knownCost");
+  const completeCosts = sumField(jobs, "cost");
   const success = countBy(jobs, job => job.status === "success");
   const failed = countBy(jobs, job => job.status === "failed");
   const cancelled = jobs.length - success - failed;
   const capacity = since ? (midnight(offsetDate(today, 1)) - midnight(since)) / 1000 : null;
   const ranked = [...totals.values()];
   return {
-    today, since, models, jobs, byDay, pieces, quantities, success, failed, cancelled,
-    elapsed: sumField(jobs, "elapsed"), displayed: sumField(jobs.filter(j => !known(j.s)), "displayedS"),
-    seconds, grams, energy, projected, cost, pairs, capacity,
+    today, since, models, jobs, byDay, success, failed, cancelled,
+    pieces: unknownQuantities && !pieces ? null : pieces, unknownQuantities, quantities: success - unknownQuantities,
+    seconds, displayed, observedTime, incompleteTime, elapsed, grams, measuredGrams, estimatedGrams, energy, projected, cost, completeCosts, pairs, capacity,
     estimated: sumField(pairs, "estimatedS").total,
     observed: sumField(pairs, "s").total,
-    average: cost.count ? cost.total / cost.count : null,
+    average: completeCosts.count ? completeCosts.total / completeCosts.count : null,
     rate: jobs.length ? success / jobs.length * 100 : null,
-    utilization: capacity && seconds.count ? seconds.total / capacity * 100 : null,
+    utilization: capacity && elapsed.count ? elapsed.total / capacity * 100 : null,
     mostPrinted: ranked.filter(r => r.pieces).sort((a, b) => b.pieces - a.pieces || a.name.localeCompare(b.name, "fr")),
     mostCostly: ranked.filter(r => r.priced).sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name, "fr")),
   };
@@ -116,9 +133,11 @@ export function chartWindow(history, unit, page, metric) {
   }
   for (const bucket of buckets) {
     const nJobs = bucket.jobs.length;
-    const { total, count } = metric === "jobs" ? { total: nJobs, count: nJobs } : sumField(bucket.jobs, metric);
+    const { total, count } = metric === "jobs" ? { total: nJobs, count: nJobs }
+      : sumField(bucket.jobs, metric === "cost" ? "knownCost" : metric);
     bucket.value = nJobs > 0 ? total : 0;
     bucket.count = count;
+    bucket.partial = count < nJobs || (metric === "cost" && bucket.jobs.some(j => !known(j.cost)));
     if (bucket.end > today) bucket.end = today;
   }
   return { begin, end: end > today ? today : end, buckets, previous: jobs.some(j => j.date < begin) };

@@ -56,6 +56,55 @@ test("Aucune mesure manquante n’est imputée à zéro", () => {
   assert.equal(chartWindow(sparse, "day", 0, "jobs").buckets.at(-1).value, 1);
 });
 
+test("L’électricité seule entre dans le sous-total mais pas dans la moyenne", () => {
+  const prints = [
+    { id: "p1", modelId: "a", date: today, status: "success", qty: 2, cost: 1.12, filamentCost: 1, energyCost: 0.12 },
+    { id: "p2", modelId: "a", date: today, status: "cancelled", qty: 2, cost: null, energyCost: 0.061 },
+  ];
+  const h = production({ ...db, prints }, today);
+  assert.equal(h.cost.total, 1.12 + 0.061);
+  assert.equal(h.completeCosts.count, 1);
+  assert.equal(h.average, 1.12);
+  for (const unit of ["day", "week", "month", "year"]) {
+    const bucket = chartWindow(h, unit, 0, "cost").buckets.at(-1);
+    assert.equal(bucket.value, h.cost.total);
+    assert.equal(bucket.partial, true);
+  }
+  const partial = production({ ...db, prints: [prints[1]] }, today);
+  assert.equal(partial.average, null);
+  assert.equal(partial.cost.total, 0.061);
+});
+
+test("Une répétition hors collection compte sans inventer de pièce ni de durée mesurée", () => {
+  const task = { date: today, title: "Test", status: "success", display: "15min", estimatedS: 920,
+    origin: "studio", estimatedG: 10, confidence: "medium", qty: null };
+  const journal = [
+    { ...task, id: "a", time: "09:00" },
+    { ...task, id: "b", time: "10:00", estimatedG: null, confidence: null },
+    { ...task, id: "c", time: "11:00", status: "printing", display: "", plannedDisplay: "15min" },
+  ];
+  const h = production({ ...db, settings: { watts: 100, kwh: 0.2, kg: 20 }, prints: [], journal }, today);
+  assert.equal(h.success, 2);
+  assert.equal(h.pieces, null);
+  assert.equal(h.unknownQuantities, 2);
+  assert.equal(h.pairs.length, 0);
+  assert.equal(h.mostCostly.length, 1);
+  assert.equal(h.mostCostly[0].name, "Test");
+  assert.equal(h.seconds.total, null);
+  assert.equal(h.elapsed.total, 1800);
+  assert.equal(h.displayed.total, 1800);
+  assert.equal(h.grams.total, 10);
+  assert.equal(h.measuredGrams.total, null);
+  assert.equal(h.estimatedGrams.total, 10);
+  assert.equal(chartWindow(h, "day", 0, "elapsed").buckets.at(-1).value, 1800);
+  assert.equal(chartWindow(h, "day", 0, "s").buckets.at(-1).value, null);
+  assert.equal(chartWindow(h, "day", 0, "knownGrams").buckets.at(-1).value, 10);
+  assert.equal(chartWindow(h, "day", 0, "g").buckets.at(-1).value, null);
+  assert.deepEqual(h.byDay.get(today).map(j => j.time), ["10:00", "09:00"]);
+  assert.ok(Math.abs(h.cost.total - 0.21) < 1e-10);
+  assert.ok(Math.abs(h.average - 0.205) < 1e-10);
+});
+
 test("Regroupement aux changements de semaine, mois et année", () => {
   const h = production(db, today);
   const weeks = chartWindow(h, "week", 0, "jobs").buckets;

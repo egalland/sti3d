@@ -1,0 +1,51 @@
+.mv-tools,.mv-views,.mv-import summary,.mv-row form,.mv-titles span{display:flex;align-items:center;gap:8px}
+.mv-tools{justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px}
+.mv-views{gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.mv-views button,.mv-import summary{padding:9px 16px;font-weight:600;font-size:.94rem;border-radius:8px}
+.mv-views [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.mv-import,.mv-row{min-width:0}
+.mv-import summary,.mv-row summary{list-style:none;cursor:pointer}
+.mv-import summary::-webkit-details-marker,.mv-row summary::-webkit-details-marker{display:none}
+.mv-import summary{border:1px solid var(--line);background:var(--paper);min-height:46px;color:var(--accent-text)}
+.mv-import summary:hover,.mv-import[open] summary{background:var(--accent-wash)}
+.mv-import[open]{width:100%;border-radius:13px;border:1px solid var(--line);background:var(--paper)}
+.mv-import[open] summary{border:0}
+.mv-import[open] summary:after{content:"Fermer";margin-left:auto;font-size:.875rem}
+.mv-import>div,.mv-body{padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:12px}
+.mv-import input[type=file]{font:inherit;max-width:100%}
+.mv-import input::file-selector-button{border:1px solid var(--line);background:var(--wash);padding:10px;border-radius:8px;font:inherit;color:var(--ink);cursor:pointer}
+.mv-import p .mk-link,.mk-small .mk-link{display:inline;padding:0;white-space:nowrap}
+.mv-fields{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+.mv-fields label,.mv-row label{display:grid;gap:6px;min-width:0;font-size:.9rem;font-weight:600}
+.mv-fields label select{padding-right:36px}
+.mv-search.mk-filters{grid-template-columns:minmax(0,1fr) minmax(190px,300px)}
+.mv-categories.mk-filters{grid-template-columns:minmax(240px,1fr) repeat(3,minmax(180px,235px))}
+.mv-rows{border:1px solid var(--line);background:var(--paper);border-radius:16px;overflow:hidden}
+.mv-titles,.mv-row summary{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.8fr) 20px;align-items:center;gap:12px;padding:15px 23px}
+.mv-titles{background:var(--wash);font-size:.875rem;font-weight:600}
+.mv-row{border-top:1px solid var(--line)}
+.mv-row summary:hover,.mv-row[open] summary{background:color-mix(in srgb,var(--wash) 60%,var(--paper))}
+.mv-row summary:after{content:"";height:8px;width:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);justify-self:center}
+.mv-row[open] summary:after{transform:rotate(225deg)}
+.mv-row summary:focus-visible,.mv-import summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.mv-row b,.mv-row small{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mv-row form{align-items:flex-end;flex-wrap:wrap;gap:14px}
+.mv-row .mk-table{width:100%;max-width:750px}
+.mv-row .btn{min-height:44px;height:auto;white-space:normal;line-height:1.35;padding:9px 14px}
+.mv-row .mv-body{border-top:1px solid var(--line)}
+.mv-seller{margin-top:-10px;overflow-wrap:anywhere}
+.mv-more{align-self:center}
+@media(max-width:1020px){.mv-categories.mk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.mv-categories.mk-filters label{grid-column:auto}}
+@media(max-width:720px){
+  .mv-search.mk-filters,.mv-fields{grid-template-columns:minmax(0,1fr)}
+  .mv-row summary,.mv-titles{grid-template-columns:minmax(0,1fr) minmax(0,.86fr) minmax(0,.6fr) 14px;gap:9px;padding:13px}
+  .mv-row small{font-size:.8125rem}.mv-row b{font-size:.925rem}.mv-titles span svg{display:none}
+  .mv-body,.mv-import>div{padding:14px}
+  .mv-views button{font-size:.875rem;padding:9px 10px}
+}
+@media(max-width:490px){
+  .mk .mk-filters.mv-categories{grid-template-columns:minmax(0,1fr)}
+  .mv-titles{display:none}.mv-row summary{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 16px;gap:10px}
+  .mv-row summary>span:first-child{grid-column:1/3}.mv-row summary:after{grid-column:3;grid-row:1}
+  .mv-views,.mv-import{width:100%}.mv-views button{flex:1;padding:8px 4px}
+}

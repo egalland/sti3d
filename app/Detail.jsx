@@ -4,7 +4,10 @@ import {Box,Plus,Minus,Maximize2,Minimize2,RotateCcw,Download,FileDown,Heart,Cam
 import {version,Status,Render} from './Collection'
 import {labels,clock,figure} from './journal.js'
 import {states,sources,categories,fmt,weight,unit,duration,money,fileUrl,history,read,download,storeFile,price,shortDate} from './data'
-import {statusLabel} from './stock'
+import {statusLabel} from './stock.js'
+import ModelPlan from './ModelPlan.jsx'
+import EtsyCompare from './EtsyCompare.jsx'
+import {makerLink} from './maker.js'
 const dimensions=values=>values?.length?values.map(n=>fmt(n,2)).join(' × ')+' mm':'—'
 const decimal=n=>n==null?'—':unit(n,'g')
 function Facts({pairs}){
@@ -12,7 +15,7 @@ function Facts({pairs}){
 }
 function Viewer({model:m,ver:v,start}){
   const files=v.files.filter(f=>/\.(glb|3mf|stl)$/i.test(f.name)).sort((a,b)=>Number(/\.glb$/i.test(b.name))-Number(/\.glb$/i.test(a.name)))
-  const hasRender=Boolean(v.cover||v.id===version(m).id&&m.cover||m.photos.length)
+  const hasRender=Boolean(v.cover||v.id===version(m).id&&m.cover||m.photos.length||m.mw?.image)
   const [active,setActive]=useState((start||!hasRender)&&files.length?0:-1)
   const [fullscreen,expand]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(false)
   const root=useRef(),box=useRef(),controls=useRef()
@@ -58,7 +61,7 @@ function Viewer({model:m,ver:v,start}){
 }
 function Overview({v,db,prints}){
   const t=v.meta,c=price(t,db.settings),p=prints.find(p=>p.versionId===v.id)
-  const rows=[['Temps',duration(t.s),duration(p?.s)],['Filament',weight(t.g),weight(p?.g)],['Longueur',unit(t.m,'m',3),unit(p?.m,'m',3)],['Déchets',decimal(t.waste),decimal(p?.waste)],['Purges',decimal(t.purge),decimal(p?.purge)],['Supports',decimal(t.supports),decimal(p?.supports)],['Électricité',unit(c.energy,'kWh',3),unit(p?.kwh,'kWh',3)],['Coût matière',money(c.material),(p?.filamentEstimated?'≈ ':'')+money(p?.filamentCost)],['Coût électrique',money(c.electricity),(p?.estimatedKwh!=null?'≈ ':'')+money(p?.energyCost)],['Coût total',money(c.total),(p?.costEstimated?'≈ ':'')+money(p?.cost)]]
+  const rows=[['Temps',duration(t.s),duration(p?.s)],['Filament',weight(t.g),weight(p?.g)],['Longueur',unit(t.m,'m',3),unit(p?.m,'m',3)],['Déchets',decimal(t.waste),decimal(p?.waste)],['Purges',decimal(t.purge),decimal(p?.purge)],['Supports',decimal(t.supports),decimal(p?.supports)],['Électricité',unit(c.energy,'kWh',3),unit(p?.kwh,'kWh',3)],['Coût matière',money(c.material),(p?.filamentEstimated?'≈ ':'')+money(p?.filamentCost)],['Coût électrique',money(c.electricity),(p?.estimatedKwh!=null?'≈ ':'')+money(p?.energyCost)],['Matière et électricité',money(c.total),(p?.costEstimated?'≈ ':'')+money(p?.cost)]]
   return <div className="stack">
     <div className="tableWrap"><table className="matrix"><thead><tr><th>Fabrication</th><th>Estimation</th><th>{p?'Dernier relevé':'Relevé'}</th></tr></thead><tbody>{rows.map(([k,a,b])=><tr key={k}><th>{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
     <p className="note">{p?shortDate(p.date)+' · '+statusLabel[p.status]+' · '+p.qty+' exemplaire(s). ': 'Aucune impression enregistrée pour cette version. '}Les coûts sont calculés. Le signe ≈ indique une estimation. Un tiret indique une valeur inconnue.</p>
@@ -99,6 +102,14 @@ function Edit({model:m,v,db,update,notify,done}){
     const tags=[...new Set(f.tags.split(',').map(s=>s.trim()).filter(Boolean))]
     if(!f.name.trim()||!label.trim()||!f.category.trim())return notify('Nom, version et catégorie sont requis.')
     const next={...rest,tags,name:f.name.trim(),category:f.category.trim(),versions:m.versions.map(x=>x.id===v.id?{...x,label:label.trim(),meta}:x)}
+    if(next.makerworld!==m.makerworld){
+      const link=makerLink(next.makerworld)
+      if(next.makerworld&&!link)return notify('Utilise le lien HTTPS d’un modèle MakerWorld.')
+      if(link&&db.models.some(a=>a.id!==m.id&&makerLink(a.makerworld)?.id===link.id))return notify('Ce modèle est déjà dans la collection.')
+      if(m.mw&&link?.id!==m.mw.id)return notify('Importe le nouveau modèle séparément pour conserver les profils.')
+      if(m.mw&&link?.profileId!==m.mw.profileId)return notify('Utilise l’import MakerWorld pour changer de profil.')
+      next.makerworld=link?.url||''
+    }
     if(next.main!==version(m).id)next.cover=m.versions.find(x=>x.id===next.main)?.cover||null
     if(await update(history(next,'Modification de la fiche · '+label))){notify('Fiche enregistrée');done()}
   }}>
@@ -117,8 +128,8 @@ function Edit({model:m,v,db,update,notify,done}){
     </div></details><button className="btn primary">Enregistrer la fiche</button>
   </form>
 }
-export default function Detail({db,model:m,initial,update,openImport,notify,record,editJournal}){
-  const [selected,choose]=useState(version(m).id),[tab,setTab]=useState(initial&&initial!=='3d'?initial:'Détails')
+export default function Detail({db,model:m,initial,update,openImport,notify,record,editJournal,planModel}){
+  const [selected,choose]=useState(version(m).id),[tab,setTab]=useState(initial&&initial!=='3d'?initial:version(m).mwImported?'MakerWorld et Etsy':'Détails')
   const [busy,wait]=useState(false),[photo,setPhoto]=useState(null)
   const v=m.versions.find(x=>x.id===selected)||version(m)
   const prints=db.prints.filter(p=>p.modelId===m.id).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt))
@@ -136,7 +147,7 @@ export default function Detail({db,model:m,initial,update,openImport,notify,reco
     if(photos.length!==m.photos.length)await update(history({...m,photos},'Ajout de photos'))
     else notify('Ces photos sont déjà présentes.')
   }
-  const tabs=['Détails','Fichiers','Versions','Historique','Photos','Modifier']
+  const tabs=['Détails','MakerWorld et Etsy','Fichiers','Versions','Historique','Photos','Modifier']
   return <div className="detail">
     <section className="visual">
       <Viewer key={v.id} model={m} ver={v} start={initial==='3d'}/>
@@ -152,9 +163,14 @@ export default function Detail({db,model:m,initial,update,openImport,notify,reco
       <div className="inline"><h2>{m.name}</h2><button className={'heart '+(m.favorite?'loved':'')} title="Favori" onClick={()=>update({...m,favorite:!m.favorite})}><Heart size={20} fill={m.favorite?'currentColor':'none'}/></button></div>
       <div className="inline infoStatus"><label><Status value={m.status}/><select aria-label="Changer le statut" value={m.status} onChange={e=>{const status=e.target.value;update(history({...m,status},'Statut · '+states[status]))}}>{Object.entries(states).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></label>
         <span className="note">{incomplete&&!qty?'Quantité inconnue':qty+' exemplaire'+(qty===1?'':'s')+' réussi'+(qty===1?'':'s')+(incomplete?' · partiel':'')}</span></div>
-      <button className="btn primary" onClick={()=>record(m.id,v.id)}><Printer size={18}/>Enregistrer une impression</button>
+      <div className="at-actions"><button className="btn primary" onClick={()=>record(m.id,v.id)}><Printer size={18}/>Enregistrer une impression</button><button className="btn" onClick={()=>planModel(m,v)}>Planifier</button></div>
       <div className="tabs">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div>
       {tab==='Détails'&&<>{m.note&&<p className="modelNote">{m.note}</p>}<Overview v={v} db={db} prints={prints}/></>}
+      {tab==='MakerWorld et Etsy'&&<>
+        {!v.meta.g&&!v.plan?.grams&&<button className="btn small mw-attach" onClick={()=>openImport(m.id)}><Plus size={16}/>Lire le poids dans un 3MF tranché ou un G-code</button>}
+        <ModelPlan db={db} model={m} version={v} update={update} notify={notify}/>
+        <EtsyCompare db={db} model={m} version={v} update={update} notify={notify}/>
+      </>}
       {tab==='Fichiers'&&<div className="stack">
         <p className="note">{v.label} · {v.files.length} fichier(s)</p>
         {v.files.map(f=><div key={f.hash} className="rowItem"><FileDown size={20}/><span>{f.name}<small>{fmt(f.size/1e6)} Mo</small></span>

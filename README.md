@@ -1,6 +1,13 @@
 # Strate 3D
 
-Une collection personnelle de modèles et un journal de fabrication pour imprimante 3D. Le dépôt démarre avec un catalogue vide. Aucune donnée de production, photo, pièce, sauvegarde ou information de connexion n’est incluse.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v20** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Utiliser l’atelier
+
+- **File** permet de planifier les plateaux, de choisir les bobines et de demander une analyse Codex pour préparer, optimiser, finir ou assembler une pièce. Chaque demande explicite utilise le quota du compte du PC. L’envoi à l’imprimante reste une action séparée à valider.
+- **Filaments** représente la X2D, l’AMS et la réserve en 3D. La quantité en réserve se cumule par référence. Chaque bobine garde ses mouvements, son poids et sa position. Les correspondances incertaines restent à vérifier.
+- **Imprimante et journal** rapprochent les relevés locaux et l’historique disponible chez Bambu. Les tâches en cours ou arrêtées ne débitent pas automatiquement le stock. Vérifier les changements manuels et les consommations estimées.
+- **MakerWorld et suivi des coûts** permettent d’importer des modèles, de comparer les besoins en filament et de simuler la rentabilité. Les observations et imports de ventes sont propres à chaque instance.
 
 ## Démarrer en local
 
@@ -11,7 +18,9 @@ npm ci
 npm run dev
 ```
 
-Ouvrir [Strate 3D en local](http://127.0.0.1:5173/). Le démarrage prépare les polices, l’archive de l’agent Windows, le catalogue vide et la configuration locale. Il applique les migrations D1 en local. Les redémarrages conservent les données dans `.wrangler/state`. Le serveur de développement sert uniquement aux essais sur cette machine. Garder son accès sur l’interface de boucle locale.
+Ouvrir [Strate 3D en local](http://127.0.0.1:5173/). Le démarrage prépare les polices, les archives et la configuration locale. Il applique les migrations D1. Les redémarrages conservent les données dans `.wrangler/state`. Le mode de développement dispense de l’authentification du propriétaire. Garder son serveur sur l’interface de boucle locale.
+
+Les essais du site fonctionnent sans imprimante ni compte Codex. L’adresse des modules externes est fictive par défaut. Pour les utiliser, suivre le [guide de configuration d’une instance privée](Maintenance.md).
 
 Commencer par importer un STL, un 3MF ou un G-code. Renseigner les tarifs, la puissance moyenne, les bobines et les paramètres de simulation dans l’application. Les valeurs proposées par défaut sont modifiables.
 
@@ -42,18 +51,19 @@ Une instance réservée au propriétaire peut recevoir un petit CSV initial dans
 
 ## Suivi Bambu Lab
 
-L’[agent Windows](bridge/Lire-moi.md) est facultatif. Il utilise Python 3.10 ou plus et le certificat fourni par Bambu Studio pour écouter les rapports MQTT locaux en lecture seule. La disponibilité des états dépend de l’imprimante et du micrologiciel. Le navigateur peut suivre le fichier choisi depuis Chrome ou Edge, ou importer un relevé ponctuel. Le code LAN reste sur le PC.
+L’[agent Windows](bridge/Lire-moi.md) utilise Python 3.13 et le certificat fourni par Bambu Studio pour écouter les rapports MQTT locaux en lecture seule. La disponibilité des états dépend de l’imprimante et du micrologiciel. Le code LAN reste sur le PC. Le [relais Windows](pc/README.md) peut transmettre le suivi en direct à l’instance privée.
 
-L’agent collecte les travaux observés pendant son fonctionnement. Il ne récupère pas l’historique Bambu Cloud, ne transmet pas la caméra et ne pilote pas l’imprimante. Les fichiers de Bambu Studio restent utilisables sans agent.
+PC éteint, le direct s’interrompt. Au retour, l’[extension MakerWorld](extension/README.md) peut compléter les travaux présents dans l’historique Bambu si le navigateur est relié et les sessions ouvertes. **Synchroniser Bambu** relit les 30 derniers jours. Une impression absente de cet historique reste à renseigner dans le journal.
 
 ## Vérifier et construire
 
 ```sh
 npm test
 npm run build
+npm run check:public
 ```
 
-Les tests JavaScript utilisent des données synthétiques. Pour tester séparément le protocole de l’agent sans imprimante, exécuter `python -m unittest discover -s bridge` sous Python 3.10 ou plus.
+Les tests JavaScript utilisent des exemples fictifs. Lancer `python -B -m unittest discover -s bridge` pour tester le collecteur hors ligne. Sous Windows, `pwsh -File tests/windows.ps1` complète les tests avec le bouton de mise à jour sur une copie de travail. Le contrôle `check:public` examine les fichiers indexés par Git. Relire le diff avant de publier.
 
 Après une modification de `db/schema.ts`, exécuter `npm run db:generate` puis vérifier les nouvelles migrations sous `drizzle/`. La commande `npm run db:local` applique les migrations en attente à la base de développement. Les migrations déjà appliquées doivent être conservées.
 
@@ -61,7 +71,7 @@ Après une modification de `db/schema.ts`, exécuter `npm run db:generate` puis 
 
 L’application est personnelle et utilise une base commune à l’instance. Maintenir une politique d’accès limitée au propriétaire sur **toutes les routes et tous les fichiers**. Le serveur en production attend que la plateforme contrôle l’identité et fixe l’en-tête d’identité de confiance. Un hébergement accessible directement sur Internet sans ce contrôle exposerait les données.
 
-Le projet Vinext produit un Worker et des ressources statiques dans `dist/`. Le développement utilise les liaisons locales D1 `DB` et R2 `BUCKET`. Pour héberger une instance privée, la plateforme doit fournir ses propres liaisons, appliquer les migrations et protéger les accès. La configuration générée pour le développement ne contient aucun identifiant de projet réel.
+Le projet Vinext produit un Worker et des ressources statiques dans `dist/`. Le développement utilise les liaisons locales D1 `DB` et R2 `BUCKET`. L’hébergement doit fournir ses propres liaisons, appliquer les migrations, définir `STRATE_OWNER_EMAIL` côté serveur et imposer des en-têtes d’identité fiables. À la première écriture autorisée, l’instance associe le compte du propriétaire. Les routes du relais et des imports signés utilisent leurs propres contrôles. Elles restent inactives sans configuration.
 
 Garder `.openai/hosting.json`, `public/seed/`, `.wrangler/`, les secrets, les journaux et les sauvegardes hors de Git. Contrôler le contenu du commit avant chaque publication. Les exports et les relevés peuvent contenir des noms de travaux, des prix, des horaires ou des images privées.
 

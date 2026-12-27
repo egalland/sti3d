@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="popup.css">
+  <title>Strate 3D pour MakerWorld</title>
+  <script defer src="popup.js"></script>
+  <script defer src="maj-popup.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M2 21.5 16 29l14-7.5-4-2.2L16 25 6 19.3Z" fill="#141619"/>
+        <path d="M2 15.5 16 23l14-7.5-4-2.2L16 19 6 13.3Z" fill="#141619"/>
+        <path d="M2 9.5 16 17l14-7.5L16 2Z" fill="#fa4b1b"/>
+      </svg>
+      Strate 3D
+    </div>
+    <button id="open" class="link">Ouvrir Strate</button>
+  </header>
+  <main>
+    <section class="updates" aria-label="Mise à jour de Strate 3D">
+      <div class="row">
+        <strong id="edition">Extension</strong>
+        <button id="upgrade" type="button"><span id="bang" hidden>!</span><span id="upgrade-label">Mettre à jour</span></button>
+      </div>
+      <p id="upgrade-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="batch" hidden>
+      <div class="row"><strong id="step">Import de la collection</strong><span id="amount"></span></div>
+      <progress id="progress"></progress>
+      <p id="runText"></p>
+      <details id="issues" hidden><summary id="issueTitle"></summary><ul id="missing"></ul></details>
+      <div class="controls">
+        <button id="pause" class="link" hidden>Pause</button>
+        <button id="resume" class="link" hidden>Reprendre</button>
+        <button id="stop" hidden>Arrêter</button>
+      </div>
+    </section>
+    <section>
+      <p class="eyebrow" id="source">MakerWorld</p>
+      <h1 id="title">Lecture de la page…</h1>
+      <p id="profile" hidden></p>
+      <p id="estimate" hidden></p>
+      <p id="description"></p>
+      <button id="add" class="primary" hidden>Ajouter à Strate</button>
+      <p id="status" role="status" hidden></p>
+    </section>
+    <section class="auto">
+      <label for="auto">
+        <strong>Synchronisation automatique</strong>
+        <input type="checkbox" role="switch" id="auto" disabled aria-describedby="hint">
+      </label>
+      <p id="hint">Transfère les modèles chargés dans ta liste personnelle et les ajouts confirmés sur une fiche.</p>
+      <button id="mine" class="link" hidden>Ouvrir mes collections</button>
+    </section>
+    <section class="summary">
+      <div class="row"><i aria-hidden="true"></i><strong id="pending">File de transfert</strong></div>
+      <p id="last"></p>
+    </section>
+  </main>
+  <footer>Les modèles en attente restent dans ce navigateur jusqu’à confirmation de Strate.</footer>
+</body>
+</html>

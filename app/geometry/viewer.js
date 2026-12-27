@@ -327,4 +327,3 @@ export async function show3d(container,file,color) {
     throw error;
   }
 }
-

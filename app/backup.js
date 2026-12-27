@@ -46,6 +46,12 @@ function unique(rows, label) {
 }
 
 function* descriptors(db) {
+  for (const row of db.journal ?? []) {
+    if (row.preview != null) {
+      check(["image/webp","image/png","image/jpeg"].includes(row.preview.type) && (!row.preview.seed || row.preview.type==="image/webp"), "Vignette de journal invalide.");
+      yield row.preview;
+    }
+  }
   for (const model of db.models) {
     if (model.cover != null) yield model.cover;
     yield* model.photos ?? [];
@@ -92,6 +98,15 @@ function inspectDatabase(db) {
   }
   if (db.journalInitialized != null) check(typeof db.journalInitialized === "boolean");
   unique(db.journal ?? [], "journal");
+  if(db.bambuRequest!=null)check(text(db.bambuRequest)&&Number.isFinite(Date.parse(db.bambuRequest)), "Demande Bambu invalide.");
+  if(db.bambuSync!=null){
+    const b=db.bambuSync;
+    check(plain(b)&&text(b.at)&&Number.isFinite(Date.parse(b.at))&&Number.isSafeInteger(b.from)&&
+      [b.added,b.completed,b.known,b.review].every(n=>Number.isSafeInteger(n)&&n>=0)&&
+      Array.isArray(b.seen)&&b.seen.length<=4096&&b.seen.every(id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id))&&
+      Array.isArray(b.conflicts)&&b.conflicts.length<=40&&b.conflicts.every(c=>plain(c)&&text(c.name)&&validDate(c.date)&&text(c.time)),
+      "Historique Bambu invalide.");
+  }
   for (const row of db.journal ?? []) {
     checkEntry(row);
     check(row.origin !== "catalog" && !row.pending && (!row.modelId || versions.has(row.modelId)), "Lien de journal invalide.");
@@ -99,6 +114,14 @@ function inspectDatabase(db) {
       check(!jobIds.has(row.jobId), "Relevé d’impression en double.");
       jobIds.add(row.jobId);
     }
+  }
+  unique(db.x2dReview ?? [], "rapprochements X2D");
+  for (const row of db.x2dReview ?? []) {
+    checkEntry(row);
+    check(row.origin === "lan" && row.autoSeq && row.partial && !row.pending &&
+          !jobIds.has(row.jobId) && Array.isArray(row.possible) && row.possible.every(text),
+          "Rapprochement X2D invalide.");
+    jobIds.add(row.jobId);
   }
   for (const list of [db.observations ?? [], db.live?.jobs ?? []]) {
     unique(list, "relevés");
@@ -108,8 +131,15 @@ function inspectDatabase(db) {
       "Relevé d’impression incorrect.");
   }
   for (const s of db.spools) {
-    check(text(s.material) && text(s.brand) && Number.isFinite(s.total) && s.total > 0 &&
-      Number.isFinite(s.remaining) && s.remaining >= 0 && s.remaining <= s.total &&
+    if (s.incoming != null) check(typeof s.incoming==="boolean","Statut de réception invalide.");
+    if (s.incoming) check(s.unweighed===true && s.remaining===null && !s.slot && s.total>0,
+      "Une commande en attente ne peut pas être montée ou consommée.");
+    if (s.refill != null) check(typeof s.refill==="boolean","Format de bobine invalide.");
+    const unweighed = s.unweighed === true && s.remaining === null && (s.total === null || (Number.isFinite(s.total) && s.total > 0));
+    const weighed = !s.unweighed && Number.isFinite(s.total) && s.total > 0 &&
+      Number.isFinite(s.remaining) && s.remaining >= 0 && s.remaining <= s.total;
+    check(text(s.material) && text(s.brand) && (weighed || unweighed) &&
+      (s.slot == null || typeof s.slot === "string" && s.slot.length < 50) &&
       (s.price == null || Number.isFinite(s.price) && s.price >= 0) && Array.isArray(s.history),
       "Fiche de bobine invalide.");
   }

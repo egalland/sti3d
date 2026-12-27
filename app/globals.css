@@ -17,6 +17,10 @@ input::placeholder{color:var(--muted);opacity:.88}
 .brand{font-size:1.55rem;font-weight:700;letter-spacing:-.069em;white-space:nowrap;line-height:1}
 .brand img{width:36px;height:36px;margin-right:10px}.brand b{margin-left:5px}
 nav{height:100%;gap:clamp(20px,2.4vw,47px)}
+@media(min-width:891px) and (max-width:1280px){.top .topInner{gap:18px}.top nav{gap:14px}.top nav a{font-size:.86rem}.top .utilities{gap:0}}
+@media(max-width:890px){.top nav{overflow-x:auto;scrollbar-width:thin}}
+@media(max-width:690px),(min-width:891px) and (max-width:970px){.top nav .nav-extended{display:none}}
+@media(max-width:550px){.top nav a{font-size:clamp(.70rem,3.15vw,.8rem)}.top nav svg{display:none}.top nav{gap:7px}}
 nav a{height:100%;position:relative;gap:8px;font-size:.92rem;color:var(--muted);font-weight:500;white-space:nowrap;letter-spacing:-.026em}
 nav a:hover,nav a[aria-current]{color:var(--ink)}
 nav a[aria-current]{font-weight:650}nav a[aria-current]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--accent)}

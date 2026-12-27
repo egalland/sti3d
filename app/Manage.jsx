@@ -4,6 +4,7 @@ import {Upload,Download,LoaderCircle,File,Trash2,Plus,Clock3,ArchiveRestore,Clou
 import {defaults,loadDb,id,baseName,hash,storeFile,read,download,write,history,fmt,unit,sources,categories} from './data'
 import {importBackup,exportBackup} from './backup.js'
 import {today} from './stock.js'
+import {makerLink} from './maker.js'
 
 const extensions=/\.(3mf|gcode|gco|g|glb|stl|zip|pdf|stp|step|obj|scad|dxf|svg|txt|f3d)$/i
 const supported=/\.(3mf|gcode|gco|g|stl|glb)$/i
@@ -40,7 +41,8 @@ export function Import({db,save,notify,onDone,target,files=[]}){
     if(!picked.length&&!linkOnly)return setProblem('Choisis au moins un fichier.')
     const name=title.trim(),link=maker.trim()
     if((linkOnly||link)&&!/^https:\/\/([\w-]+\.)*makerworld\.com\//i.test(link))return setProblem('Indique une adresse HTTPS de MakerWorld.')
-    if(linkOnly&&db.models.some(a=>a.makerworld===link))return setProblem('Ce lien existe déjà dans la collection.')
+    const makerId=makerLink(link)?.id
+    if(linkOnly&&db.models.some(a=>a.makerworld===link||(makerId&&makerLink(a.makerworld)?.id===makerId)))return setProblem('Ce modèle est déjà dans la collection.')
     if(!linkOnly&&picked.some(f=>!extensions.test(f.name)||!f.size||f.size>90*1024*1024))return setProblem('Format non reconnu, fichier vide ou de plus de 90 Mio.')
     wait('Vérification des fichiers…')
     try{
@@ -57,7 +59,7 @@ export function Import({db,save,notify,onDone,target,files=[]}){
         for(const [key,items] of batch.versions){
           const existing=mode==='attach'&&item.versions.find(v=>v.id===(ver||item.main||item.versions[0].id))
           const previous=existing||null
-          let meta={...previous?.meta},cover=previous?.cover
+          let meta=previous?.mwImported?{}:{...previous?.meta},cover=previous?.cover
           const attached=[]
           for(const f of items){
             wait('Analyse · '+f.name)
@@ -79,7 +81,8 @@ export function Import({db,save,notify,onDone,target,files=[]}){
           if(!attached.length&&!linkOnly)continue
           let versionLabel=key
           if(!previous&&item.versions.some(v=>v.label===key))versionLabel=key+' · '+(item.versions.length+1)
-          const version={id:previous?.id||id(),label:previous?.label||versionLabel,files:[...(previous?.files||[]),...attached],meta,cover}
+          const version={...previous,id:previous?.id||id(),label:previous?.label||versionLabel,files:[...(previous?.files||[]),...attached],meta,cover}
+          if(attached.length)delete version.mwImported
           const versions=previous?item.versions.map(v=>v.id===previous.id?version:v):[version,...item.versions]
           item={...item,versions,...(!previous?{main:version.id,cover:cover||null}:{})}
           item=history(item,(linkOnly?'Lien MakerWorld':previous?'Fichiers associés':'Ajout de version')+' · '+version.label)
@@ -141,7 +144,7 @@ export function Preferences({db,save,notify,close,rev}){
   async function recover(){
     let next
     if(pending.file)next=await importBackup(pending.file,{write,progress:wait})
-    else if(pending.rev===0)next=await fetch('/seed/index.json').then(r=>r.json())
+    else if(pending.rev===0)next=await fetch('/api/seed?file=index.json').then(r=>{if(!r.ok)throw Error("Catalogue initial indisponible.");return r.json()})
     else next=(await loadDb('?rev='+pending.rev)).db
     if(await save({...next,settings:{...defaults,...next.settings}})){
       notify('Collection restaurée.');close()
@@ -155,8 +158,9 @@ export function Preferences({db,save,notify,close,rev}){
     <div className="tabs">{['Atelier','Sauvegardes'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>go(t)}>{t}</button>)}</div>
     {tab==='Atelier'?<form className="stack" onSubmit={async e=>{e.preventDefault();if(await save({...db,settings:draft})){notify('Réglages enregistrés');close()}}}>
       <h3>Bambu Lab X2D Combo · AMS</h3>
-      <div className="formGrid">{field('since','Date d’achat')}{field('machine','Prix de la machine (€)')}{field('kg','Filament par défaut (€/kg)')}{field('kwh','Tarif électrique (€/kWh)')}{field('watts','Puissance moyenne (W)')}{field('low','Alerte de stock (g)')}</div>
-      <p className="note">Les valeurs de départ sont indicatives. La puissance moyenne sert uniquement à estimer l’énergie. Les impressions confirmées conservent leurs tarifs d’origine.</p>
+      <div className="formGrid">{field('since','Date d’achat')}{field('machine','X2D Combo avec AMS (€)')}{field('kg','Filament par défaut (€/kg)')}{field('kwh','Tarif électrique (€/kWh)')}{field('watts','Puissance moyenne (W)')}{field('low','Alerte de stock (g)')}</div>
+      <a href="#profit" onClick={close} className="btn">Coûts et rentabilité</a>
+      <p className="note">Les valeurs de départ sont indicatives. La puissance sert à estimer l’énergie. Les tâches sans mouvement de stock suivent ces tarifs. Les impressions saisies avec stock gardent leurs tarifs d’origine.</p>
       <button className="btn primary"><Check size={18}/>Enregistrer</button>
     </form>:<>
       <h3><CloudCheck size={19}/> Espace privé</h3>

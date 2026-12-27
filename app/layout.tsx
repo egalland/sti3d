@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Strate 3D — Collection",
+  title: "Strate 3D — Atelier d’impression",
   description: "Collection privée, impressions et filaments.",
   icons: {icon:"/favicon.svg"},
 };

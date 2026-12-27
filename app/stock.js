@@ -28,27 +28,54 @@ const event = (kind, date, delta, text, extra = {}) => ({ id: id(), at: now(), k
 export function storeSpool(db, form) {
   const prev = db.spools.find(s => s.id === form.id);
   required(!form.id || prev, "Cette bobine n’est plus disponible.");
-  const total = inputNumber(form.total, true);
-  const remaining = inputNumber(form.remaining) ?? total;
+  const incoming = prev ? !!prev.incoming : !!form.incoming;
+  const unweighed = incoming || (!!form.unweighed && (form.remaining == null || form.remaining === ""));
+  const total = inputNumber(form.total, incoming || !unweighed);
+  const remaining = unweighed ? null : inputNumber(form.remaining, !!prev && !prev.unweighed) ?? total;
+  const slot = String(form.slot ?? "").trim();
+  required(!incoming || (!slot && total>0), "Une commande en attente doit avoir un poids et aucun emplacement.");
+  required(!slot || !db.spools.some(s=>!s.archived && s.id!==form.id && s.slot===slot), "Cet emplacement est déjà occupé. Déplace d’abord l’autre bobine.");
   const price = inputNumber(form.price);
-  required(total > 0 && remaining <= total, "Le poids restant doit être compris entre zéro et le poids initial.");
+  required((unweighed && total==null) || (total > 0 && (unweighed || remaining <= total)), "Le poids restant doit être compris entre zéro et le poids initial.");
   const brand = form.brand.trim(), material = form.material.trim();
   required(brand && material, "Renseigne la marque et la matière.");
   required(/^#[\da-f]{6}$/i.test(form.color), "Vérifie la couleur.");
-  checkDate(form.date);
+  if(form.date) checkDate(form.date);
+  required(!prev || prev.unweighed || !unweighed, "Le poids de cette bobine est déjà suivi.");
   const history = [...(prev?.history ?? [])];
-  if (!prev) {
-    history.push(event("purchase", form.date, total, "Achat", { price }));
-    if (remaining < total) history.push(event("initial", today(), round(remaining - total), "Utilisation avant le suivi"));
-  } else {
+  if (incoming && !prev) {
+    history.push(event("order",form.date||today(),0,"En commande",{price,total}));
+  } else if (!unweighed && (!prev || prev.unweighed)) {
+    if (!prev && form.date) {
+      history.push(event("purchase", form.date, total, "Achat", { price }));
+      if (remaining < total) history.push(event("initial", today(), round(remaining - total), "Utilisation avant le suivi"));
+    } else history.push(event("initial", today(), remaining, "Premier relevé", {price,total}));
+  } else if (!unweighed && (remaining!==prev.remaining || total!==prev.total)) {
     history.push(event("adjust", today(), round(remaining - prev.remaining), "Correction d’inventaire", { price, total }));
+  } else if (prev && price!==prev.price) {
+    history.push(event("price",today(),0,"Prix d’achat renseigné",{price,total}));
   }
   const spool = {
-    ...prev, id: prev?.id ?? id(), date: form.date, color: form.color,
+    ...prev, id: prev?.id ?? id(), date: form.date || "", color: form.color, slot, unweighed, incoming,
+    amsLink:prev?.slot===slot&&prev.color===form.color&&prev.material===material?prev.amsLink??null:null,
+    refill: !!form.refill,
+    ...(slot && slot !== prev?.slot ? {assignedAt:now()} : {}),
+    observedAt:prev && prev.slot===slot ? prev.observedAt : form.observedAt && !prev ? form.observedAt : null,
     colorName: form.colorName?.trim() || "", brand, material, price, remaining, total, history,
+    estimatedStock: !!prev?.estimatedStock && prev.remaining===remaining && prev.total===total,
     archived: prev?.archived ?? false
   };
   return { ...db, spools: prev ? db.spools.map(s => s.id === spool.id ? spool : s) : [spool, ...db.spools] };
+}
+
+export function receiveSpool(db, spoolId) {
+  const item=db.spools.find(s=>s.id===spoolId);
+  required(item?.incoming && !item.archived && item.total>0 && item.remaining==null && !item.slot,
+    "Cette commande a déjà été reçue ou n’est plus disponible.");
+  const date=today();
+  const received={...item,incoming:false,remaining:item.total,unweighed:false,received:date,
+    history:[...item.history,event("receipt",date,item.total,"Réception en réserve")]};
+  return {...db,spools:db.spools.map(s=>s===item ? received : s)};
 }
 
 // Frozen allocation details preserve historical prices after inventory corrections.
@@ -63,7 +90,8 @@ function allocate(db, rows, prev) {
     if (!row.spoolId) return [{ spoolId: "", g: grams, material: row.material?.trim() || "" }];
     const spool = db.spools.find(s => s.id === row.spoolId);
     const old = prev?.allocations?.find(a => a.spoolId === row.spoolId);
-    required(spool && (!spool.archived || old), "Bobine introuvable ou archivée.");
+    required(spool && !spool.incoming && (!spool.archived || old), "Bobine indisponible, en arrivage ou archivée.");
+    required(spool.remaining != null && !spool.unweighed, "Renseigne le poids restant dans Filaments avant de débiter cette bobine.");
     const { brand, material, color, colorName } = old || spool;
     const unitPrice = old ? old.unitPrice : spool.price == null ? null : spool.price / spool.total;
     return [{ spoolId: row.spoolId, g: grams, brand, material, color, colorName, unitPrice }];

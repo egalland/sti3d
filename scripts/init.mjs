@@ -1,12 +1,11 @@
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { zipSync } from 'fflate';
+import { prepareDownloads } from './packages.mjs';
 
-for (const dir of ['.openai', '.sites-runtime', 'public/seed', 'public/bridge', 'public/type']) {
+for (const dir of ['.openai', '.sites-runtime', 'public/type']) {
   mkdirSync(dir, { recursive: true });
 }
 for (const [source, target] of [
   ['.openai/hosting.example.json', '.openai/hosting.json'],
-  ['scripts/empty.json', 'public/seed/index.json'],
 ]) {
   if (!existsSync(target)) copyFileSync(source, target, constants.COPYFILE_EXCL);
 }
@@ -16,11 +15,7 @@ for (const name of ['inter-400Regular.woff', 'inter-700Bold.woff']) {
   writeFileSync('public/type/' + name, Buffer.from(contents, 'base64'));
 }
 
-const archive = {};
-for (const name of ['agent.py', 'Lire-moi.md', 'Demarrer.cmd']) {
-  archive[name] = readFileSync('bridge/' + name);
-}
-writeFileSync('public/bridge/agent.zip', zipSync(archive, { mtime: new Date(2020, 0, 1) }));
+prepareDownloads();
 
 // Local Wrangler migration target. Keep the binding in sync with vite.config.ts.
 writeFileSync('.sites-runtime/local.json', JSON.stringify({

@@ -222,9 +222,10 @@ function plateInfo(body, fallbackIndex) {
   };
 }
 
-export async function plateThumbnail(file) {
+export async function plateThumbnail(file, plate) {
   const zip = await unzip(file);
-  const name = zip.names.find(n => /(?:^|\/)plate_1\.png$/i.test(n)) ||
+  const direct = (n, small="") => zip.names.find(path=>path.split("/").pop().toLowerCase()==="plate_"+n+small+".png");
+  const name = plate ? direct(plate) || direct(plate,"_small") : direct(1) ||
     zip.names.find(n => /(?:^|\/)thumbnail(?:_3mf)?\.png$/i.test(n)) ||
     zip.names.find(n => /(?:^|\/)plate_\d+(_small)?\.png$/i.test(n));
   if (!name) return null;

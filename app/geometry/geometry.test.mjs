@@ -161,3 +161,11 @@ test("CPU preview renders, rotates, zooms and resets without mutating dimensions
   assert.equal(canvas,null);
   assert.deepEqual((await inspect(triangle)).dims,[10,10,0]);
 });
+
+test("La vignette d’un plateau précis ne reprend jamais le premier par défaut",async()=>{
+  const {plateThumbnail}=await import("./parser.js")
+  const png=n=>Buffer.from([137,80,78,71,13,10,26,10,...Array(15).fill(0),n])
+  const file=project({"Metadata/plate_1.png":png(1),"Metadata/plate_2.png":png(2)})
+  assert.deepEqual(Buffer.from(await (await plateThumbnail(file,2)).arrayBuffer()),png(2))
+  assert.equal(await plateThumbnail(file,3),null)
+})

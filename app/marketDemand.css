@@ -1,0 +1,36 @@
+.md-list button,.md-name{display:grid;align-items:center;gap:14px;min-width:0}
+.md-list button{width:100%;text-align:left;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 20px;padding:15px 20px}
+.md-list button+button{border-top:1px solid var(--line)}
+.md-list button:hover,.md-list button:focus-visible{background:var(--wash)}
+.md-list button:focus-visible{outline-offset:-3px}
+.md-list b,.md-list small{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.md-list b{line-height:1.35}
+.md-name{grid-template-columns:auto minmax(0,1fr)}
+.md-name img{width:60px;height:60px;border-radius:11px;object-fit:cover;background:var(--stage)}
+.md-name>span:only-child{grid-column:span 2}
+.md-method summary,.md-list svg,.md-detail svg,.md-line{color:var(--accent-text)}
+.md-line{font-size:.875rem;line-height:1.45;font-weight:600}
+.md-guide,.md-detail{gap:12px}
+.md-form,.md-box,.md-scenario{display:grid;gap:8px;line-height:1.45}
+.md-box,.md-scenario{padding:16px;border-radius:12px}
+.md-box{background:var(--accent-wash)}.md-box b{font-size:1.35rem}
+.md-scenario{background:var(--wash)}
+.md-form{margin-top:12px;gap:14px}
+.md-detail td a{text-decoration:underline;text-underline-offset:3px;color:var(--accent-text)}
+.md-method .mk-link{display:inline}
+.md-window{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line);line-height:1.55}
+.md-window a{text-decoration:underline;text-underline-offset:3px}
+.md-window .mk-table{margin-top:10px}
+.md-guide .mk-totals{padding:10px 0}
+.md-method .mk-kpis{display:grid}
+.md-method .mk-link{white-space:normal}
+.md-method p{line-height:1.6}
+.mv-views{max-width:100%;flex-wrap:wrap}
+@media(max-width:820px){
+  .md-list button{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 18px;gap:12px;padding:14px}
+  .md-list .md-name{grid-column:span 2}.md-list svg{grid-column:3;grid-row:1}
+  .md-list button>span:nth-child(3){grid-column:2/4}
+  .md-list button>span:not(.md-name){font-size:.93rem}
+  .md-name img{width:48px;height:48px}
+}
+@media(max-width:490px){.mv-views button{min-width:85px;white-space:normal;line-height:1.35}.mv-views{gap:2px}.md-list small{font-size:.82rem}}
