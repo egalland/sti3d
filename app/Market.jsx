@@ -1,11 +1,13 @@
 'use client'
 import React,{useEffect,useMemo,useState} from 'react'
-import {BadgeCheck,CalendarDays,ChartLine,ChevronLeft,CircleAlert,ExternalLink,ImageOff,Package,RefreshCw,Search,Store,Wallet} from 'lucide-react'
+import {BadgeCheck,CalendarDays,ChartLine,ChevronLeft,CircleAlert,ExternalLink,FlaskConical,ImageOff,Package,RefreshCw,Search,Store,Wallet} from 'lucide-react'
 import {duration,fmt,money,unit} from './data.js'
 import {listingLink,scenarios} from './etsy.js'
 import {follow,ordered,summary} from './marketView.js'
 import {ImportSales,Shops,ShopMini} from './MarketVolumes.jsx'
-import {DemandLine,DemandDetail,DemandView} from './MarketDemand.jsx'
+import {DemandLine,DemandDetail,DemandView,Method} from './MarketDemand.jsx'
+import {assess,fold,occasions,shortlist} from './marketSelection.js'
+import {EventFilters,Decision,PickMark,PickSummary,SelectionGuide} from './MarketSelection.jsx'
 import './market.css'
 import './marketVolumes.css'
 
@@ -21,24 +23,28 @@ function Photo({item}){
   const [failed,set]=useState(false)
   return item.image&&!failed?<img loading="lazy" src={item.image} referrerPolicy="no-referrer" alt={item.title} onError={()=>set(true)}/>:<span className="mk-missing"><ImageOff/>Photo indisponible</span>
 }
-function Card({group,open}){
+function Card({group,open,trial=false}){
   const {item:i,calc,delta,samples,latest}=group
   const s=i.options[i.mode].status
   return <article className="mk-card">
-    <button className="mk-open" onClick={open} aria-label={'Détail et évolution · '+i.title}>
-      <div className="mk-image"><Photo key={i.image} item={i}/>{(group.demand.badge?.badge??i.badge)&&<span className="mk-badge"><BadgeCheck size={16}/>Best-seller {group.demand.badge?date(group.demand.badge.date,true):i.age?'il y a ≈ '+i.age+' mois':i.age===0?'Etsy':'repéré'}</span>}</div>
+    <button className="mk-open" onClick={open} aria-label={(group.trial.selected?'À tester · ':'')+'Détail et évolution · '+i.title}>
+      <div className="mk-image"><Photo key={i.image} item={i}/>{group.trial.selected&&<PickMark/>}
+        {(group.demand.badge?.badge??i.badge)&&<span className="mk-badge"><BadgeCheck size={16}/>Best-seller {group.demand.badge?date(group.demand.badge.date,true):i.age?'il y a ≈ '+i.age+' mois':i.age===0?'Etsy':'repéré'}</span>}</div>
       <div className="mk-copy">
-        <div className="mk-between mk-small"><span>{i.category}</span><span>{latest?demand(i):'Dernier relevé le '+date(i.date)}</span></div>
+        <div className="mk-between mk-small"><span>{[...group.events.map(e=>e.name),group.family].join(' · ')}</span>
+          {!latest?<span>Dernier relevé le {date(i.date)}</span>:!i.everbee&&i.monthlySales!=null?<span>Fiche · {demand(i)}</span>:null}</div>
         <h2>{i.title}</h2>
-        <div className="mk-small mv-seller">{i.shop}{group.shop.delta!=null?' · Boutique '+(group.shop.delta>0?'+':'')+fmt(group.shop.delta)+' sur '+group.shop.span+' j':''}</div>
+        <div className="mk-small mv-seller">{i.shop}{!trial&&group.shop.delta!=null?' · Compteur boutique '+(group.shop.delta===0?'stable':(group.shop.delta>0?'+':'')+fmt(group.shop.delta))+' sur '+group.shop.span+' j':''}</div>
+        {trial?<PickSummary group={group}/>:<>
         {i.everbee&&<div className="mk-small">EverBee · {date(i.salesDate,true)} · {demand(i)}</div>}
         <DemandLine group={group}/>
         <div className="mk-between mk-numbers"><div><small>Prix Etsy</small><b>{money(i.price)}</b></div>
           <div><small>Marge estimée</small><b className={trend(calc?.net)}>{calc?signed(calc.net):'À chiffrer'}</b></div>
           <div><small>Par heure</small><b>{money(calc?.perHour)}</b></div></div>
         <div className="mk-tags"><span className={s==='ok'?'mk-stock':''}>{s==='ok'?scenarios[i.mode]+' en stock':status[s]}</span>
-          <span>{i.spec.x2d===true?'X2D compatible':i.spec.x2d===false?'Profil incompatible':'X2D à tester'}</span></div>
+          <span>{i.spec.x2d===true?'Profil X2D':i.spec.x2d===false?'Profil incompatible':'X2D à confirmer'}</span></div>
         <div className="mk-small">{i.spec.grams?unit(i.spec.grams,'g'):'Poids inconnu'} · {i.spec.seconds?duration(i.spec.seconds):'Durée inconnue'} · {i.spec.source}</div>
+        </>}
       </div>
     </button>
     <div className="mk-bottom mk-between"><button onClick={open}><ChartLine size={17}/>{samples.length===1?'Premier relevé':delta==null?samples.length+' relevés':delta===0?'Prix stable':'Prix '+signed(delta)}</button>
@@ -77,11 +83,11 @@ function Detail({group,back,db,openModel,onDone,view}){
   const option=i.options[mode],c=option.calc
   const {manual,labourRate,extra,settings:s}=i.assumptions
   return <>
-    <div className="mk-between"><button className="btn" onClick={back}><ChevronLeft size={17}/>{view==='estimates'?'Toutes les estimations':view==='shops'?'Toutes les boutiques':'Toutes les annonces'}</button><span className="mk-small">Dernier prix relevé le {date(i.date,true)}</span></div>
+    <div className="mk-between"><button className="btn" onClick={back}><ChevronLeft size={17}/>{view==='tests'?'Retour à la sélection':view==='estimates'?'Toutes les estimations':view==='shops'?'Toutes les boutiques':'Toutes les annonces'}</button><span className="mk-small">Dernier relevé le {date(i.date,true)}</span></div>
     <div className="mk-detail">
       <section className="mk-panel">
         <div className="mk-image"><Photo item={i}/></div>
-        <div className="mk-between mk-small"><span>{i.category} · {i.shop}</span><span>{i.id}</span></div>
+        <div className="mk-between mk-small"><span>{[...group.events.map(e=>e.name),group.family,i.shop].join(' · ')}</span><span>{i.id}</span></div>
         <h2>{i.title}</h2>
         <p>{i.variant}</p>
         <div className="mk-between"><b className="mk-price">{money(i.price)} {i.regularPrice>i.price&&<del>{money(i.regularPrice)}</del>}</b><span>Port France {money(i.shippingFrance)}</span></div>
@@ -89,16 +95,16 @@ function Detail({group,back,db,openModel,onDone,view}){
           {i.makerworld&&<a className="btn" href={i.makerworld} {...out}>MakerWorld <ExternalLink size={16}/></a>}
           {i.reference&&<a className="btn" href={i.reference} {...out}>Source du profil <ExternalLink size={16}/></a>}
           {i.modelId&&db.models.some(m=>m.id===i.modelId)&&<button className="btn" onClick={()=>openModel(i.modelId)}>Ma collection</button>}</div>
-        <hr/><h3>{demand(i)}</h3><p>{i.signal}</p><p className="mk-small">{badgeAge(i)}{i.salesSource?' · '+i.salesSource:''}</p>
+        <hr/><h3>{i.monthlySales!=null?'Fiche · '+demand(i):'Indices sur la fiche'}</h3><p>{i.signal}</p><p className="mk-small">{badgeAge(i)}{i.salesSource?' · '+i.salesSource:''}</p>
         {i.salesDate&&<p className="mk-small">Volume de l’annonce entière relevé le {date(i.salesDate,true)}. Toutes les variantes sont réunies.</p>}
         <ShopMini item={i} shop={group.shop}/>
         <hr/><h3>Fabrication sur la X2D</h3><p>{i.material} · {i.spec.x2d===true?'Profil compatible':i.spec.x2d===false?'Profil incompatible':'Compatibilité à tester'}</p>
-        <p>{i.modelName||''} {i.match}</p><p>{i.limits}</p>
+        <p>{i.modelName||''} {i.match}</p>
         <h3>Droits et mise en vente</h3><p>{i.rights}</p>
         <a className="mk-link" href="https://www.etsy.com/legal/creativity/" {...out}>Règles de créativité Etsy <ExternalLink size={15}/></a>
       </section>
-      <div className="mk-stack"><DemandDetail group={group} onDone={onDone}/><section className="mk-panel">
-        <div className="mk-between"><h2>Rentabilité estimée</h2><a href="#profit" className="mk-link">Mes coûts</a></div>
+      <div className="mk-stack"><Decision group={group}/><DemandDetail group={group} onDone={onDone}/><section className="mk-panel">
+        <div className="mk-between"><h2>Marge au prix Etsy hors port</h2><a href="#profit" className="mk-link">Mes coûts</a></div>
         <p>{i.spec.source} · {i.spec.material||'Matière à préciser'} · {unit(i.spec.grams,'g')} · {duration(i.spec.seconds)}{i.spec.plates?' · '+i.spec.plates+' plateau(x)':''} · {i.batch} unité(s) de vente</p>
         <div className="mk-modes">{Object.entries(scenarios).map(([m,title])=><button key={m} aria-pressed={mode===m} onClick={()=>pick(m)}>{title}<b>{money(i.options[m].calc?.net)}</b><small>{status[i.options[m].status]}</small></button>)}</div>
         <p className="mk-small">{option.reason} {i.held>0&&unit(i.held,'g')+' déjà prévus pour les impressions en cours.'}</p>
@@ -120,8 +126,25 @@ export default function Market({db,openModel}){
   const [period,range]=useState(30),[q,search]=useState(''),[filter,show]=useState(''),[sort,order]=useState('recent'),[id,pick]=useState(null)
   const [older,setOlder]=useState(false)
   const [signals,setSignals]=useState([]),[view,setView]=useState('items'),[category,setCategory]=useState('')
+  const [event,setEvent]=useState('')
+  useEffect(()=>{
+    const url=new URL(location.href)
+    const v=url.searchParams.get('veille'),e=url.searchParams.get('evenement')
+    if(['tests','shops','estimates'].includes(v))setView(v)
+    if(occasions.some(o=>o.id===e))setEvent(e)
+  },[])
+  function navigate(v,e=event){
+    setView(v);setEvent(e)
+    if(e!==event){setCategory('');show('');search('')}
+    const url=new URL(location.href)
+    if(v==='items')url.searchParams.delete('veille')
+    else url.searchParams.set('veille',v)
+    if(e)url.searchParams.set('evenement',e)
+    else url.searchParams.delete('evenement')
+    window.history.replaceState(window.history.state,'',url)
+  }
   const [limit,extend]=useState(24)
-  useEffect(()=>extend(24),[sort,filter,category,q,period])
+  useEffect(()=>extend(24),[sort,filter,category,q,period,event,view])
   const loaded=()=>reload(n=>n+1)
   useEffect(()=>{
     const controller=new AbortController()
@@ -147,14 +170,23 @@ export default function Market({db,openModel}){
     const timer=setInterval(focus,300000)
     return ()=>{clearInterval(timer);window.removeEventListener('focus',focus);controller.abort()}
   },[tick,period])
-  const all=useMemo(()=>follow(days||[],period,signals),[days,period,signals])
-  const categories=[...new Set(all.map(g=>g.item.category))].sort((a,b)=>a.localeCompare(b,'fr'))
-  const groups=ordered(all.filter(g=>{
+  const all=useMemo(()=>{
+    const end=[days?.[0]?.date,signals[0]?.date].filter(Boolean).sort().at(-1)
+    return follow(days||[],period,signals).map(g=>assess(g,end))
+  },[days,period,signals])
+  // Filtering comes after calculating the complete shop's denominator.
+  const scope=event?all.filter(g=>g.events.some(e=>e.id===event)):all
+  const picks=shortlist(scope)
+  const categories=[...new Set(scope.map(g=>g.family))].sort((a,b)=>a.localeCompare(b,'fr'))
+  const query=fold(q)
+  const groups=ordered(scope.filter(g=>{
     const i=g.item
-    return (!category||i.category===category)&&[i.title,i.category,i.shop,i.id,i.material,i.match].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&
+    return (!category||g.family===category)&&(!query||fold([i.title,i.category,g.family,...g.events.map(e=>e.name),i.shop,i.id,i.material,i.match].join(' ')).includes(query))&&
       (!filter||({badge:g.demand.badge?.badge??i.badge,profit:g.calc?.net>0,stock:g.available,available:g.available&&g.calc?.net>0,unknown:!g.calc,latest:g.latest,bee:i.everbee,matched:!!i.modelId,vol:i.monthlySales!=null,growing:g.shop.delta>0})[filter])
   }),sort)
   const stat=summary(groups),selected=all.find(g=>g.item.uid===id)
+  const pending=groups.filter(g=>g.trial.pending&&g.item.spec.x2d!==false).length
+  const listings=new Set(scope.map(g=>g.item.id)).size
   function select(key){pick(key);window.scrollTo(0,0)}
   if(selected)return <div className="mk"><Detail key={id} group={selected} db={db} openModel={openModel} view={view} onDone={loaded} back={()=>select(null)}/></div>
   return <div className="mk">
@@ -165,14 +197,28 @@ export default function Market({db,openModel}){
     {error&&<div role="alert" className="warning"><CircleAlert size={18}/>{error}</div>}
     {!days?.length?!error&&<div className="mk-start">{busy||!days?'Chargement des relevés…':'Aucun relevé enregistré pour le moment.'}</div>:<>
       <div className="mv-tools">
-        <div className="mv-views"><button aria-pressed={view==='items'} onClick={()=>setView('items')}>Articles · {all.length}</button>
-        <button aria-pressed={view==='shops'} onClick={()=>setView('shops')}>Boutiques · {new Set(all.map(g=>g.item.shop?.toLowerCase()).filter(Boolean)).size}</button>
-        <button aria-pressed={view==='estimates'} onClick={()=>setView('estimates')}>Estimations</button></div>
+        <div className="mv-views ms-tabs" role="group" aria-label="Vues de la veille">
+        <button aria-pressed={view==='items'} onClick={()=>navigate('items')}>Articles · {listings}</button>
+        <button className="ms-picks" aria-pressed={view==='tests'} onClick={()=>navigate('tests')}><FlaskConical size={17} aria-hidden="true"/>À tester · {picks.length}</button>
+        <button aria-pressed={view==='shops'} onClick={()=>navigate('shops')}>Boutiques · {new Set(scope.map(g=>g.item.shop?.toLowerCase()).filter(Boolean)).size}</button>
+        <button aria-pressed={view==='estimates'} onClick={()=>navigate('estimates')}>Estimations</button></div>
         <ImportSales groups={all} onDone={loaded}/>
       </div>
-      {view==='estimates'?<DemandView groups={all} open={select}/>:view==='shops'?<Shops groups={all} open={select} onDone={loaded}/>:<>
+      <EventFilters all={all} event={event} choose={e=>navigate(view,e)}/>
+      {!scope.length&&event?<div className="mk-start">Aucun relevé pour cet événement sur la période choisie.
+        {!!period&&<button className="mk-link" onClick={()=>range(0)}>Voir tout l’historique</button>}
+        <button className="mk-link" onClick={()=>navigate(view,'')}>Tous les événements</button></div>:
+      view==='estimates'?<DemandView key={event} groups={scope} open={select}/>:view==='shops'?<Shops key={event} groups={scope} open={select} onDone={loaded}/>:
+      view==='tests'?<>
+        <SelectionGuide count={picks.length} goal={picks[0]?.trial.test.goal}/>
+        {picks.length?<div className="mk-grid">{picks.slice(0,limit).map(g=><Card trial key={g.item.uid} group={g} open={()=>select(g.item.uid)}/>)}</div>:
+          <div className="mk-start">Aucune fiche ne remplit tous les critères pour le moment. Les autres idées restent consultables.
+          <button className="mk-link" onClick={()=>{search('');show('');setCategory('');navigate('items')}}>Voir les articles et leurs limites</button></div>}
+        {picks.length>limit&&<button className="btn mv-more" onClick={()=>extend(n=>n+24)}>Afficher la suite · {limit} sur {picks.length}</button>}
+        <Method/>
+      </>:<>
       <div className="mk-kpis">
-        {[[Store,'Annonces suivies',stat.count,stat.badges+' avec badge relevé'],[ChartLine,'Prix médian',money(stat.median),'Hors livraison'],[Wallet,'Marge positive',stat.positive+' / '+stat.costed,'Sur les annonces chiffrées'],[Package,'Filament disponible',stat.stock+' / '+stat.count,'Couleur d’origine, noir ou blanc']].map(([Icon,label,value,note])=>
+        {[[Store,'Variantes suivies',stat.count,stat.badges+' avec badge relevé'],[ChartLine,'Prix médian',money(stat.median),'Hors livraison'],[Wallet,'Marge positive',stat.costed?stat.positive+' / '+stat.costed:'—',stat.costed?'Sur les variantes chiffrées':'Coûts à compléter'],[Package,'Filament disponible',!stat.stock&&pending?'À vérifier':stat.stock+' / '+stat.count,pending?'Impression en cours à répartir':'Couleur d’origine, noir ou blanc']].map(([Icon,label,value,note])=>
           <div key={label}><div><Icon size={18}/>{label}</div><b>{value}</b><small>{note}</small></div>)}
       </div>
       <div className="mk-filters mv-categories">
@@ -187,11 +233,11 @@ export default function Market({db,openModel}){
           <option value="recent">Relevés récents</option><option value="profit">Meilleure marge en €</option><option value="hour">Gain par heure</option><option value="volume">Ventes par mois</option><option value="shop">Écart de la boutique</option><option value="price">Prix décroissant</option>
         </select>
       </div>
-      <p className="mk-small" aria-live="polite">{stat.volume?'Volume mensuel connu ou estimé pour '+stat.volume+' sur '+stat.count+'.':'Aucun volume mensuel disponible.'} Les badges et avis sont des indices de demande. Les prix peuvent varier selon l’option choisie.</p>
+      <div className="ms-help mk-between"><p className="mk-small" aria-live="polite">Prix Etsy hors port · La variation de la boutique couvre tous ses articles.</p><Method/></div>
       <div className="mk-grid">{groups.slice(0,limit).map(g=><Card key={g.item.uid} group={g} open={()=>select(g.item.uid)}/>)}</div>
       {groups.length>limit&&<button className="btn mv-more" onClick={()=>extend(n=>n+24)}>Afficher la suite · {limit} sur {groups.length}</button>}
-      {!groups.length&&<div className="mk-start">Aucune annonce pour ces critères. <button className="mk-link" onClick={()=>{search('');show('');setCategory('')}}>Effacer les filtres</button></div>}
-      <p className="mk-small">Les chiffres reflètent le dernier relevé de chaque variante sur la période. Les modèles de toutes origines sont inclus. Consulte la fiche pour la compatibilité, les hypothèses et les droits de vente. {older&&'Choisis « Tout l’historique » pour remonter plus loin.'}</p>
+      {!groups.length&&<div className="mk-start">Aucune annonce pour ces critères. <button className="mk-link" onClick={()=>{search('');show('');setCategory('');navigate(view,'')}}>Effacer les filtres</button></div>}
+      <p className="mk-small">Le nombre d’articles compte chaque fiche Etsy une fois. Le détail conserve chaque variante et son dernier relevé sur la période. Consulte la fiche pour la compatibilité, les hypothèses et les droits de vente. {older&&'Choisis « Tout l’historique » pour remonter plus loin.'}</p>
     </>}</>}
   </div>
 }

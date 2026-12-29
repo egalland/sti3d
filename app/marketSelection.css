@@ -1,0 +1,58 @@
+.mk .ms-tabs .ms-picks,.ms-events,.ms-events button,.ms-mark,.ms-signal,.ms-decision h2{display:flex;align-items:center;gap:7px}
+.mk .ms-tabs button{min-height:40px}
+.mk .ms-tabs .ms-picks{justify-content:center;background:color-mix(in srgb,var(--gain) 10%,var(--paper));color:var(--gain)}
+.mk .ms-tabs .ms-picks[aria-pressed=true],.ms-mark{background:#146443;color:#fff}
+.mk .ms-tabs button[aria-pressed=false]:hover,.ms-events button:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.ms-events{flex-wrap:wrap;gap:8px;margin-block:-6px 0}
+.ms-events strong{font-size:.94rem;margin-right:6px}
+.ms-events button{color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:7px 13px;font-size:.92rem;font-weight:550;min-height:38px;line-height:1.35}
+.ms-events button[aria-pressed=true]{color:var(--accent-text);background:var(--accent-wash);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.ms-events button span{font-variant-numeric:tabular-nums;color:var(--muted)}
+.ms-events button[aria-pressed=true] span{color:inherit}
+.ms-mark{position:absolute;bottom:12px;left:12px;padding:6px 12px;border-radius:20px;font-size:.9rem;font-weight:650;line-height:1.35}
+.ms-signal,.ms-selected h2{color:var(--gain)}
+.ms-weak{color:var(--accent-text)}
+.ms-mobile-title{display:none}
+.ms-signal{font-weight:600;font-size:.94rem}
+.ms-signal svg,.ms-decision h2 svg{flex:none}
+.ms-guide{display:flex;gap:14px 28px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-block:1px solid var(--line);padding-block:18px}
+.ms-guide>div{flex:1 1 32rem}
+.ms-guide h2{font-size:1.3rem;letter-spacing:-.03em}
+.ms-guide p{line-height:1.5;color:var(--muted);max-width:84ch;margin:4px 0 0}
+.ms-guide details[open],.ms-help details[open]{flex-basis:100%}
+.ms-guide summary{color:var(--accent-text)}
+.ms-help{margin-top:-10px}
+.ms-help .md-method{font-size:.92rem}
+.ms-decision ul{padding-left:20px;margin:0;line-height:1.6}
+.ms-calc{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.ms-inputs,.ms-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ms-metrics{margin-bottom:6px}
+.ms-metrics b{display:block;font-size:1.28rem;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.ms-inputs label{font-size:.9rem;display:grid;gap:6px;min-width:0}
+.ms-calc .mk-link{display:inline;padding:0;white-space:normal}
+.ms-calc button.mk-link{margin-top:5px}
+.ms-decision .mk-small{margin:0}
+.mk .mk-open{width:100%;min-width:0;overflow-wrap:anywhere}
+@media(max-width:900px){
+ .mk-detail .mk-stack{display:contents}
+ .ms-decision{order:-1}
+ .ms-mobile-title{display:block;color:var(--muted);font-size:.94rem}
+}
+@media(max-width:730px){
+ .mk .ms-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .mk .ms-tabs button{padding:9px 5px;min-height:43px;white-space:normal;min-width:0}
+ .ms-events strong{flex-basis:100%}
+ .ms-events button{padding:8px 11px;font-size:.875rem;gap:5px;min-height:42px}
+ .ms-events{gap:7px;margin-top:0}
+ .mk .mv-import,.mk .mv-import summary{width:100%}
+ .ms-guide{padding-block:14px}
+ .ms-help{margin:0}
+}
+@media(max-width:500px){
+ .ms-metrics,.ms-inputs{grid-template-columns:1fr;gap:6px}
+ .ms-metrics>div,.ms-inputs label{display:flex;align-items:center;justify-content:space-between}
+ .ms-inputs label input[type=text]{max-width:45%}
+ .ms-metrics b{font-size:1.125rem}
+ .ms-decision h2{font-size:1.25rem}
+}
+@media(max-width:380px){.ms-events button{padding:8px}.ms-events svg{display:none}}

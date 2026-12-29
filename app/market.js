@@ -2,6 +2,7 @@ import {makerLink,modelSpec} from './maker.js'
 import {listingLink} from './etsy.js'
 import {fallbackCosts,simulate,readCosts} from './profit.js'
 import {filamentPlan} from './filamentPlan.js'
+import {occasions} from './marketSelection.js'
 
 const clean=(s,n=250)=>typeof s==='string'?s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):''
 const requireValue=(ok,msg)=>{if(!ok)throw new Error(msg)}
@@ -76,7 +77,9 @@ function snapshot(input,db,stock){
     parts:parts.map(p=>({material:clean(p.material||scenario.material,50),color:p.color,grams:p.grams})),
     source:scenario.kind==='profile'&&ref?'Profil MakerWorld':'Scénario indicatif'
   }
-  const item={id,key,uid:id+'-'+key,title,shop:clean(input.shop,80),category:clean(input.category,60)||'Autres',image,price,
+  const events=input.events??[]
+  requireValue(Array.isArray(events)&&events.length<=occasions.length&&events.every(id=>occasions.some(e=>e.id===id)),'Événement non reconnu.')
+  const item={id,key,uid:id+'-'+key,title,shop:clean(input.shop,80),category:clean(input.category,60)||'Autres',events:[...new Set(events)],image,price,
     variant:clean(input.variant),regularPrice:pos(input.regularPrice),shippingFrance:number(input.shippingFrance),material:clean(input.material,120),
     signal,monthlySales,salesType,salesSource,badge:input.bestsellerAtIndex===true,reviews:number(input.articleReviewsAtIndex,1e8,true),
     age:number(input.signalIndexAgeMonths,120,true),limits:clean(input.limits,500),rights:clean(input.rights,350)||'Origine et autorisation à vérifier.',
@@ -97,8 +100,9 @@ function snapshot(input,db,stock){
   const plans=filamentPlan({spools:stock.spools,settings},spec)
   item.options={}
   for(const [mode,plan] of Object.entries(plans)){
-    const status=stock.unsure&&plan.status==='ok'?'unknown':plan.status
-    const option={status,reason:stock.unsure&&plan.status==='ok'?'Une impression en cours n’est pas ventilée par bobine.':plan.reason}
+    const pending=stock.unsure&&plan.status==='ok'
+    const status=pending?'unknown':plan.status
+    const option={status,pending,reason:pending?'Une impression en cours n’est pas ventilée par bobine.':plan.reason}
     if(price&&spec.grams&&spec.seconds&&plan.filament!=null){
       const calc=simulate({...settings,pack:settings.pack+extra},{sale:price,quantity:item.batch,batch:item.batch,
         minutes:spec.seconds/60,grams:spec.grams,kgPrice:plan.filament*1000/spec.grams})

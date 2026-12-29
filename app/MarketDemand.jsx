@@ -16,8 +16,10 @@ const windowLabel=p=>day(p.from)+' au '+day(p.to)
 const legacy=i=>i.badge?(i.age?'Badge repéré il y a ≈ '+i.age+' mois':'Badge sans date précise'):'Badge non vérifié'
 const badgeText=({item,demand:{badge,period}})=>period?.concordant?'Best-seller et hausse des avis sur la période':
   badge?(badge.badge?'Best-seller le ':'Badge absent le ')+day(badge.date):legacy(item)
-function Method(){
+export function Method(){
   return <details className="mk-costs md-method"><summary>Comment Strate estime les ventes</summary>
+    <p>Le compteur public Etsy additionne les ventes de toute la boutique. Pour isoler une fiche, Strate compare sa part dans les nouveaux avis du vendeur. Les ventes exactes de cet objet restent inconnues sans données du vendeur.</p>
+    <p>Exemple fictif sur sept jours. La boutique gagne 10 ventes, cinq acheteurs laissent un avis dont deux sur cette fiche. Strate attribue environ 4 ventes à la fiche sur ces sept jours (10 × 2 ÷ 5). Le badge ne change jamais ce chiffre.</p>
     <p><b>Avis sur 30 jours.</b> Strate compte les dates de publication retrouvées sur la fiche et les avis de boutique qui renvoient à son numéro. La fenêtre se termine au dernier relevé, quel que soit le filtre de période. Le scénario applique à ces avis le rapport historique entre ventes et évaluations du vendeur. Cette approximation est très sensible aux avis manquants et aux délais. <a className="mk-link" href="https://help.etsy.com/hc/fr/articles/115013293148" {...out}>Délai des avis sur Etsy</a></p>
     <p><b>Évolution des compteurs.</b> Pour chaque boutique, on retient la première et la dernière date de la période où ventes et avis du vendeur sont connus. Les avis de la fiche doivent être disponibles à ces deux dates.</p>
     <p><b>Ventes estimées = hausse des ventes de la boutique × nouveaux avis de la fiche ÷ nouveaux avis de toute la boutique.</b> La part des articles absents du suivi reste libre. Les variantes d’une annonce sont réunies.</p>
@@ -31,10 +33,10 @@ function Method(){
 export function DemandLine({group}){
   const {period:p,simulation:s,dated}=group.demand
   const w=group.demand.window
-  if(!p&&w?.count)return <div className="md-line">{signalText(w)}{w.scenario?' · Scénario très incertain · '+amount(w.scenario.units):''}</div>
+  if(!p&&w?.count)return <div className="md-line">Fiche · {signalText(w)}{w.scenario?' · Simulation très incertaine · '+amount(w.scenario.units):''}</div>
   if(!p&&!s&&!dated)return null
-  return <div className="md-line">{p?'Strate · '+amount(p.units)+' sur '+p.days+' j · '+p.confidence:
-    s?'Scénario cumulé · '+amount(s.units)+' · très incertain':'Avis datés · suivi en cours'}</div>
+  return <div className="md-line">{p?'Estimation fiche · '+amount(p.units)+' en '+p.days+' j · '+p.confidence:
+    'Fiche · suivi des avis en cours'}</div>
 }
 function Capture({item,onDone}){
   const [busy,setBusy]=useState(false),[message,status]=useState('')
@@ -71,15 +73,15 @@ function Cell({point,field}){
 export function DemandDetail({group,onDone}){
   const {period:p,simulation:s,comparison:c,rows,reason}=group.demand
   return <section className="mk-panel md-detail">
-    <div className="mk-between"><h2>Ventes estimées par Strate</h2><ChartNoAxesCombined size={21}/></div>
-    <ReviewHistory data={group.demand.window}/>
-    <h3>Évolution des compteurs</h3>
+    <div className="mk-between"><h2>Estimation pour cette fiche</h2><ChartNoAxesCombined size={21}/></div>
+    <p className="mk-small">Etsy affiche les ventes de toute la boutique. Strate estime la part de cet article, toutes variantes réunies.</p>
     {p?<div className="md-box"><b>{amount(p.units)} sur {p.days} jours</b><span>Du {windowLabel(p)} · Fiabilité {p.confidence.toLowerCase()}</span>
-      <span>{fmt(p.sales)} ventes supplémentaires × {fmt(p.article)} nouveaux avis sur la fiche / {fmt(p.store)} dans la boutique.</span>
+      <span>Sur {fmt(p.store)} nouveaux avis de la boutique, {fmt(p.article)} concernent cette fiche ({fmt(100*p.article/p.store,1)} %). Strate applique cette part aux {fmt(p.sales)} ventes supplémentaires de la boutique.</span>
       {p.indexed&&<small>Au moins une valeur provient de l’index Etsy.</small>}</div>:
       <div className="md-box"><strong>Période en attente</strong><span>{reason}</span></div>}
     {c&&<p className="mk-small">Du {windowLabel(c)}, variation des avis de {diff(c.article)} sur la fiche et de {diff(c.store)} pour la boutique.</p>}
     <div className="mk-tags"><span className={p?.concordant?'mk-stock':''}>{badgeText(group)}</span><span>Toutes variantes</span></div>
+    <ReviewHistory data={group.demand.window}/>
     {s&&<div className="md-scenario"><strong>Scénario cumulé · {amount(s.units)}</strong>
       <p className="mk-small">Au {day(s.date)}, la fiche rassemble {fmt(s.article)} des {fmt(s.store)} avis de la boutique ({fmt(100*s.article/s.store)} %). On applique cette part aux {fmt(s.total)} ventes cumulées du vendeur.</p>
       <p className="mk-small">Hypothèse très incertaine sur toute l’histoire de la boutique. Aucun rythme mensuel n’en est déduit.</p></div>}
@@ -93,7 +95,7 @@ export function DemandDetail({group,onDone}){
 export function DemandView({groups,open}){
   const [query,search]=useState(''),[filter,show]=useState(''),[limit,extend]=useState(24)
   const unique=[...new Map(groups.map(g=>[g.item.id,g])).values()]
-  const score=({demand:d,item})=>d.window?.scenario?8:d.window?.count?7:d.period?6:d.simulation?5:d.dated?4:d.badge?.badge?3:d.window?.dated?2:item.badge?1:0
+  const score=({demand:d,item})=>d.period?9:d.window?.scenario?8:d.window?.count?7:d.simulation?5:d.dated?4:d.badge?.badge?3:d.window?.dated?2:item.badge?1:0
   const list=unique.filter(g=>{
     const {item:i,demand:d}=g
     return (!filter||({recent:d.window?.count,dates:d.window?.dated,ratio:d.window?.scenario,period:d.period,paired:d.paired,scenario:d.simulation,badge:d.period?.concordant,pending:!d.period})[filter])&&
@@ -103,6 +105,7 @@ export function DemandView({groups,open}){
   const n=unique.filter(g=>g.demand.period).length
   const shops=new Set(unique.filter(g=>g.demand.rows.some(r=>r.store!=null)).map(g=>g.item.shop.toLowerCase()))
   return <>
+    <p className="mk-small">Les ventes affichées ici concernent chaque fiche, toutes variantes réunies. Le compteur public Etsy concerne la boutique entière. Les avis servent à estimer la part de chaque article.</p>
     <WindowSummary list={unique}/>
     <details className="mk-costs md-method"><summary>Couverture des compteurs sur la période choisie</summary>
     <div className="mk-kpis">{[['Estimations sur la période',n+' / '+unique.length],['Avis fiche et boutique',unique.filter(g=>g.demand.paired).length],['Boutiques avec avis datés',shops.size],['Badge et hausse des avis',unique.filter(g=>g.demand.period?.concordant).length]].map(([label,count])=><div key={label}><div>{label}</div><b>{count}</b></div>)}</div>

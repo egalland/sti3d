@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v22** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v23** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -8,6 +8,16 @@ Strate 3D réunit les modèles, la file de fabrication, les filaments et le jour
 - **Filaments** représente la X2D, l’AMS et la réserve en 3D. La quantité en réserve se cumule par référence. Chaque bobine garde ses mouvements, son poids et sa position. Les correspondances incertaines restent à vérifier.
 - **Imprimante et journal** rapprochent les relevés locaux et l’historique disponible chez Bambu. Les tâches en cours ou arrêtées ne débitent pas automatiquement le stock. Vérifier les changements manuels et les consommations estimées.
 - **MakerWorld et suivi des coûts** permettent d’importer des modèles, de comparer les besoins en filament et de simuler la rentabilité. Les observations et imports de ventes sont propres à chaque instance.
+
+## Choisir une idée dans la veille Etsy
+
+**À tester** ouvre une sélection d’idées de prototype. Le raccourci `?veille=tests#etsy` ouvre directement cette vue. La sélection conserve une variante par annonce, avec un signal récent propre à la fiche, un profil compatible X2D, une matière disponible ou à confirmer pendant une impression, et un coût livré estimable. Elle demande au moins 5 € de marge par vente, 3 € par heure machine et l’objectif de marge du relevé. Le classement privilégie les volumes récents, puis le croisement des compteurs et les dates d’avis. Une fiche avec un seul avis est signalée comme fragile. Les restrictions commerciales repérées écartent la référence. Vérifier la conception, les licences et les droits avant toute mise en vente.
+
+Le **prix test livré** additionne le prix hors port de l’objet et le port affiché, plafonné au [tarif Colissimo à domicile](https://www.laposte.fr/tarif-colissimo) estimé en France métropolitaine. La provision comprend 100 g d’emballage par unité de vente. Le barème couvre les colis jusqu’à 2 kg et anticipe les tarifs 2027 dès décembre 2026. Vérifier le barème à chaque changement. Le calcul remplace le port résiduel du relevé par le coût du port complet et recalcule les frais variables. On peut simuler un autre prix, le port réel et des frais supplémentaires dans la fiche. Cette simulation temporaire laisse les relevés, les paramètres et le stock intacts.
+
+**Événements** filtre séparément la collection d’articles, les idées à tester, les boutiques et les estimations. Les titres et catégories existants sont reconnus sans réécriture. Les prochains relevés peuvent aussi inclure `events`, une liste facultative d’identifiants parmi `saint-valentin`, `noel`, `halloween`, `paques`, `meres`, `peres`, `nouvel-an`, `rentree`, `mariage` et `anniversaire`. La famille de produit reste dans `category`. Les fenêtres saisonnières indicatives ne limitent que la sélection. Choisir « Tout l’historique » pour retrouver les anciennes fiches.
+
+Le **compteur Etsy** couvre la boutique entière. L’estimation d’une fiche utilise la hausse des ventes multipliée par la part de la fiche dans les nouveaux avis du vendeur, à dates comparables et avec au moins cinq nouveaux avis boutique. Elle regroupe les variantes et porte sur la durée réellement observée. La simulation sur 30 jours utilise les avis datés visibles et le rapport historique ventes / évaluations du vendeur. Les retards et les extraits incomplets la rendent très incertaine. Un badge ne chiffre aucune vente.
 
 ## Préparer un plateau en un clic
 
