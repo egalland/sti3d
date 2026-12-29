@@ -6,6 +6,7 @@ import {syncQueue,resolveReview} from "./auto.js";
 import {parseSnapshot} from "./bridge.js";
 import {labels} from "./journal.js";
 import BambuSync from "./BambuSync.jsx";
+import {announceRevision,manualKey,sessionKey} from "./bambuSchedule.js";
 
 const key="strate-x2d-sync";
 const states={
@@ -26,8 +27,9 @@ async function request(path,data){
   return data ? null : res.json();
 }
 
-export default function AutoSync({db,save,visible,cur,saving,dialog,replace,notify,setInventory,installed}) {
-  const active=useRef(false),running=useRef(false);
+export default function AutoSync({db,save,page,cur,saving,dialog,replace,notify,setInventory,installed}) {
+  const visible=page==="journal"||page==="printer";
+  const active=useRef(false),running=useRef(false),resume=useRef(true);
   const [enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState(null),[error,setError]=useState("");
   async function poll(connect=false){
     if(running.current || (!connect && !active.current)) return;
@@ -40,7 +42,7 @@ export default function AutoSync({db,save,visible,cur,saving,dialog,replace,noti
           const answer=await request(path,body);
           if(answer?.schema==="strate.queue.v1"){
             received=true;
-            if(connect){localStorage.setItem(key,"on");active.current=true;setEnabled(true)}
+            if(connect){localStorage.setItem(key,"on");resume.current=true;active.current=true;setEnabled(true)}
           }
           return answer;
         },
@@ -48,6 +50,7 @@ export default function AutoSync({db,save,visible,cur,saving,dialog,replace,noti
         allowed:()=>active.current&&!saving.current&&!dialog.current&&!document.activeElement?.closest("form"),
         write:persist,
         onSaved:latest=>{
+          announceRevision(latest.rev);
           if(!saving.current&&!dialog.current&&latest.rev>cur.current.rev)replace(latest);
         }
       });
@@ -64,29 +67,40 @@ export default function AutoSync({db,save,visible,cur,saving,dialog,replace,noti
     }finally{running.current=false;setBusy(false)}
   }
   useEffect(()=>{
-    function restore(){
+    function restore(event){
+      if(event?.type==="storage"&&event.key!==key&&event.key!==null)return;
+      if(event?.type==="visibilitychange"&&document.hidden)return;
+      resume.current=true;
       active.current=localStorage.getItem(key)==="on";
       setEnabled(active.current);
-      if(active.current)poll();else setInventory(null);
+      if(active.current)poll();
+      else {setInventory(null);setResult(null);setError("")}
     }
     restore();
     const timer=setInterval(()=>poll(),20000);
-    window.addEventListener("online",restore);
-    window.addEventListener("focus",restore);
-    window.addEventListener("storage",restore);
-    return ()=>{clearInterval(timer);active.current=false;for(const e of ["online","focus","storage"])window.removeEventListener(e,restore)};
+    const events=["online","focus","pageshow","storage"];
+    for(const e of events)window.addEventListener(e,restore);
+    document.addEventListener("visibilitychange",restore);
+    return ()=>{
+      clearInterval(timer);active.current=false;
+      for(const e of events)window.removeEventListener(e,restore);
+      document.removeEventListener("visibilitychange",restore);
+    };
   },[]);
+  useEffect(()=>{
+    if(visible){resume.current=true;poll()}
+  },[page]);
   async function unlink(){
     if(result?.history){
       try{await request("/v1/history",{enabled:false})}
       catch{notify("PC inaccessible. L’ouverture du journal pourra encore se produire au démarrage.")}
     }
-    localStorage.removeItem(key);localStorage.removeItem("strate-bambu-session-v1");
+    localStorage.removeItem(key);localStorage.removeItem(sessionKey);localStorage.removeItem(manualKey);
     active.current=false;setInventory(null);setEnabled(false);setError("");setResult(null);
   }
   const stale=result?.state==="listening" && Date.now()-Date.parse(result.lastReport)>90000;
   return <>
-    <BambuSync {...{visible,enabled,installed,result,error,db,cur,save,replace,saving,dialog,active,request,poll}}/>
+    <BambuSync {...{visible,enabled,installed,result,error,db,cur,save,replace,saving,dialog,active,request,poll,resume}}/>
     {visible&&<section className="x2d-sync" aria-label="Synchronisation automatique de la X2D">
       <Radio size={20} aria-hidden="true"/>
       <div>

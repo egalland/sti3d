@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v23** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v24** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -76,6 +76,10 @@ Une instance réservée au propriétaire peut recevoir un petit CSV initial dans
 ## Suivi Bambu Lab
 
 L’[agent Windows](bridge/Lire-moi.md) utilise Python 3.13 et le certificat fourni par Bambu Studio pour écouter les rapports MQTT locaux en lecture seule. La disponibilité des états dépend de l’imprimante et du micrologiciel. Le code LAN reste sur le PC. Le [relais Windows](pc/README.md) peut transmettre le suivi en direct à l’instance privée.
+
+Dans le profil Brave relié, garder un onglet Strate ouvert et les sessions Strate et MakerWorld connectées. L’agent transmet les relevés au journal toutes les 20 secondes. À l’ouverture du site, au retour dans l’onglet ou à l’entrée dans Journal ou Imprimante, Strate vérifie aussi l’historique Bambu. Les retours dans la même minute sont regroupés et les autres onglets sont prévenus dès l’enregistrement.
+
+Après une fin ou un arrêt enregistré, la première vérification est prévue à partir de 15 secondes. Si Bambu tarde à publier les détails, Strate réessaie à 1 min 30 puis 5 min. Les échéances sont calculées à partir du journal enregistré, même en cas de fermeture de l’onglet. Un contrôle toutes les 30 minutes complète ce suivi. Le journal distingue les vérifications automatiques des demandes manuelles. Les poids et répartitions ajoutés à une réussite existante sont comptés comme mises à jour. Le fil externe et les correspondances incertaines restent à vérifier.
 
 PC éteint, le direct s’interrompt. Au retour, l’[extension MakerWorld](extension/README.md) peut compléter les travaux présents dans l’historique Bambu si le navigateur est relié et les sessions ouvertes. **Synchroniser Bambu** relit les 30 derniers jours. Une impression absente de cet historique reste à renseigner dans le journal.
 

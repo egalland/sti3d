@@ -8,6 +8,7 @@ import Stats from './Stats'
 import Journal,{JournalEdit,JournalImport,PlatePreview} from './Journal.jsx'
 import {remember} from './journal.js'
 import AutoSync from './AutoSync.jsx'
+import {revisionKey} from './bambuSchedule.js'
 import {MakerBridge} from './MakerWorld.jsx'
 import Profit from './Profit.jsx'
 import Market from './Market.jsx'
@@ -106,13 +107,27 @@ export default function Studio(){
       route()
     })
     const focus=()=>refreshPage()
+    const changed=e=>{
+      if(e.key===revisionKey&&Number(e.newValue)>(cur.current?.rev||0))refreshPage()
+    }
+    window.addEventListener('storage',changed)
     window.addEventListener('focus',focus)
+    window.addEventListener('online',focus)
+    document.addEventListener('visibilitychange',focus)
     function route(){const hash=location.hash.slice(1);setPage([...pages.map(p=>p[0]),'printer'].includes(hash)?hash:'collection');setModal(null);window.scrollTo(0,0)}
     window.addEventListener('hashchange',route)
-    return ()=>{active=false;window.removeEventListener('focus',focus);window.removeEventListener('hashchange',route)}
+    return ()=>{
+      active=false
+      window.removeEventListener('storage',changed)
+      window.removeEventListener('focus',focus)
+      window.removeEventListener('online',focus)
+      document.removeEventListener('visibilitychange',focus)
+      window.removeEventListener('hashchange',route)
+    }
   },[])
   useEffect(()=>{
-    const interval=setInterval(()=>refreshPage(),page==='stock'?12000:30000)
+    if(cur.current&&['journal','printer','stock'].includes(page))refreshPage()
+    const interval=setInterval(()=>refreshPage(),['journal','printer','stock'].includes(page)?12000:30000)
     return ()=>clearInterval(interval)
   },[page])
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
@@ -176,7 +191,7 @@ export default function Studio(){
       {offline&&<div className="warning"><CloudOff size={17}/>Synchronisation interrompue.<button className="btn" onClick={()=>refresh(true)}>Recharger</button></div>}
       {!['collection','file','stock'].includes(page)&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
       {page==='printer'&&<Direct feed={feed}/>}
-      <AutoSync {...{db,save,cur,saving,dialog,replace,notify,setInventory,installed}} visible={page==='journal'||page==='printer'}/>
+      <AutoSync {...{db,save,page,cur,saving,dialog,replace,notify,setInventory,installed}}/>
       <MakerBridge {...{db,save,notify,saving,dialog,modal,detected}}/>
       {page==='collection'&&<Collection {...ctx} installed={installed} ui={ui} setUI={setUI}/>}
       {page==='file'&&<Atelier {...ctx} feed={feed} inventory={currentInventory} planning={planning} consume={()=>plan(null)}/>}

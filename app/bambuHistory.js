@@ -91,23 +91,52 @@ export function mergeBambu(db,result,since,now=Date.now()){
   const byId=new Map(result.jobs.map(t=>[t?.id,t]));
   function withFilaments(row,n) {
     const parts=byId.get(n.jobId)?.parts;
-    if(!Array.isArray(parts)||!parts.length||!n.estimatedG||row.status!=="success"||
+    if(!n.estimatedG||row.status!=="success"||row.studioParts||row.manualStock||row.reconciliation||
        !row.autoSeq||row.stockStatus!=="review"||row.g!=null||row.forecastOnly||row.edited||
        (row.estimatedG!=null&&row.estimatedG!==n.estimatedG)||alreadyCharged(spools,row)||
+       (row.jobId!==n.jobId&&alreadyCharged(spools,n))||
        db.stockOpening?.through>=n.date||/stock déduit/i.test(row.note||""))return row;
-    const updated={...row,estimatedG:n.estimatedG,confidence:"high"};
+    const updated=row.estimatedG==null
+      ? checkEntry({...row,estimatedG:n.estimatedG,confidence:"high",material:row.material||n.material})
+      : row;
+    if(!Array.isArray(parts)||!parts.length)return updated;
     const r=chargeParts(spools,updated,{historyStart:n.firstSeen,spoolParts:parts,estimatedG:n.estimatedG},false);
     spools=r.spools;
-    return checkEntry(r.row);
+    return r.row.studioParts?checkEntry(r.row):updated;
   }
   const items=result.jobs.map(t=>asRow(t,now)).sort((a,b)=>a.firstSeen.localeCompare(b.firstSeen));
+  function enrich(old,n){
+    // Un travail LAN conserve son propre identifiant. Un simple chevauchement
+    // ne suffit pas pour lui attribuer des grammes communiqués plus tard.
+    const exact=old.id===n.id&&old.jobId===n.jobId&&old.firstSeen===n.firstSeen&&old.lastSeen===n.lastSeen;
+    // Le nom envoyé par Studio peut différer du titre du modèle. Dans ce cas
+    // les deux bornes de la tâche doivent coïncider.
+    const sameStart=Math.abs(Date.parse(old.firstSeen)-Date.parse(n.firstSeen))<90000;
+    const sameName=normalized(old.title)&&normalized(old.title)===normalized(n.title);
+    const lan=old.origin==="lan"&&(!old.bambuRef||old.bambuRef===n.jobId)&&
+      (sameName||(!old.partial&&sameStart&&(!seen.has(n.jobId)||old.bambuRef===n.jobId)))&&
+      Math.abs(Date.parse(old.lastSeen)-Date.parse(n.lastSeen))<90000&&hits(old,n)&&
+      !items.some(other=>other!==n&&hits(old,other));
+    const next=(exact||lan)&&matchingPlate(old,n)?withFilaments(old,n):old;
+    if(next===old)stats.known++;
+    else{rows[rows.indexOf(old)]=next;stats.completed++}
+    // Si les deux titres diffèrent, retenir la correspondance initiale tant que
+    // la ventilation manque. Une relecture ne peut pas la deviner a posteriori.
+    if(lan&&!sameName&&!old.bambuRef&&!old.edited&&!old.manualStock&&!old.reconciliation&&
+       old.status==="success"&&n.status==="success"&&next.stockStatus==="review"&&
+       !next.studioParts&&next.g==null&&!next.forecastOnly&&!alreadyCharged(spools,next))
+      rows[rows.indexOf(next)]={...next,bambuRef:n.jobId};
+  }
   for(const n of items){
     if(Date.parse(n.lastSeen)<since)continue;
-    if(seen.has(n.jobId)||[...rows,...archive].some(r=>r.jobId===n.jobId||r.id===n.id)){
-      stats.known++;seen.add(n.jobId);continue;
-    }
-    const candidates=[...rows,...archive].filter(r=>hits(r,n));
+    const candidates=[...rows,...archive].filter(r=>r.jobId===n.jobId||r.id===n.id||hits(r,n));
     const old=candidates[0];
+    if(seen.has(n.jobId)||candidates.some(r=>r.jobId===n.jobId||r.id===n.id)){
+      // L'absence de la ligne peut résulter d'une suppression volontaire.
+      if(candidates.length===1&&rows.includes(old))enrich(old,n);
+      else stats.known++;
+      seen.add(n.jobId);continue;
+    }
     if(candidates.length>1 || (old&&archive.includes(old)&&old.possible)){
       pending.push(n);continue;
     }
@@ -118,7 +147,7 @@ export function mergeBambu(db,result,since,now=Date.now()){
         (exact||normalized(old.title)===normalized(n.title)||old.firstSeen&&Date.parse(old.firstSeen)>=Date.parse(n.firstSeen)&&Date.parse(old.firstSeen)<Date.parse(n.lastSeen))){
         rows[rows.indexOf(old)]=withFilaments(complete(old,n),n);stats.completed++;
       }else if(old.origin==="lan"&&old.status==="success"&&rows.includes(old)&&!old.edited&&old.stockStatus==="review"){
-        rows[rows.indexOf(old)]=withFilaments(old,n);stats.known++;
+        enrich(old,n);
       }else if(inProgress&&old.edited){
         pending.push(n);continue;
       }else if(old.edited||!inProgress){
@@ -144,8 +173,9 @@ export async function recoverHistory({load,write,allowed,read,initial,deep=false
   for(let i=0;i<2;i++){
     const fresh=await load();
     if(!fresh?.rev||!allowed())throw Error("busy");
-    if(Date.parse(fresh.db.bambuSync?.at)>=at&&!fresh.db.bambuRequest)return fresh;
+    if(!deep&&Date.parse(fresh.db.bambuSync?.at)>=at&&!fresh.db.bambuRequest)return fresh;
     const db=mergeBambu(fresh.db,result,since,at);
+    db.bambuSync.mode=deep||initial.bambuRequest?"manual":"auto";
     if(fresh.db.bambuRequest&&fresh.db.bambuRequest!==initial.bambuRequest)db.bambuRequest=fresh.db.bambuRequest;
     try{
       const rev=await write(db,fresh.rev);

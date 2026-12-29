@@ -3,11 +3,12 @@ import React,{useEffect,useRef,useState} from "react";
 import {History,RefreshCw,LoaderCircle} from "lucide-react";
 import {loadDb,persist} from "./data";
 import {recoverHistory} from "./bambuHistory.js";
+import {announceRevision,historyDue,manualKey,sessionKey as key} from "./bambuSchedule.js";
 
 const errors={
   busy:"Une synchronisation est déjà en cours. Nouvelle tentative automatique.",
   extension:"Recharge l’extension Strate 3D pour MakerWorld 1.2 ou supérieure dans Brave, puis cette page.",
-  login:"Ouvre ta session MakerWorld dans Brave, puis relance la synchronisation.",
+  login:"Reconnecte-toi à MakerWorld dans Brave. La synchronisation reprendra automatiquement.",
   offline:"MakerWorld est inaccessible. La reprise reste en attente.",
   limit:"MakerWorld limite les lectures. Nouvelle tentative dans 30 minutes.",
   printer:"Aucune tâche de la X2D associée sur ce compte. Vérifie le compte MakerWorld.",
@@ -19,7 +20,6 @@ const errors={
 const stamp=t=>new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const plural=(n,word)=>n+" "+word+(n>1?"s":"");
 const capable=v=>{const [major,minor]=String(v).split(".").map(Number);return major>=2||major===1&&minor>=2};
-const key="strate-bambu-session-v1";
 function readHistory(info,since){
   const requestId=crypto.randomUUID();
   return new Promise((resolve,reject)=>{
@@ -37,12 +37,11 @@ function readHistory(info,since){
 function session(){
   try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
 }
-export default function BambuSync({visible,enabled,installed,result,error,db,cur,save,replace,saving,dialog,active,request,poll}){
+export default function BambuSync({visible,enabled,installed,result,error,db,cur,save,replace,saving,dialog,active,request,poll,resume}){
   const [busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[running,setRunning]=useState(false);
-  const marker=useRef(""),lastCheck=useRef(0),working=useRef(false),retry=useRef(0);
+  const marker=useRef(""),lastCheck=useRef(0),working=useRef(false);
   const info=!error&&result?.history;
   const available=capable(installed);
-  const recentFinish=useRef(0);
   const reported=useRef("");
   async function report(code){
     if(!allowed()||cur.current.db.bambuIssue?.code===code||reported.current===code)return;
@@ -59,33 +58,36 @@ export default function BambuSync({visible,enabled,installed,result,error,db,cur
     const run=async lock=>{
       if(!lock||!allowed())return;
       const s=session(),now=Date.now();
-      const last=s.at||0;
-      const wake=lastCheck.current&&now-lastCheck.current>180000;
+      if(lastCheck.current&&now-lastCheck.current>180000)resume.current=true;
       lastCheck.current=now;
       const requested=cur.current.db.bambuRequest;
-      if(result.jobs?.some(j=>j.state==="FINISH"))recentFinish.current=now;
-      const due=force||requested||s.retry||s.boot!==info.nonce||wake||
-        now-last>=30*60000||(recentFinish.current>last&&now-recentFinish.current>=60000);
-      if(!due||(!force&&now<Math.max(retry.current,s.retry||0)&&(!requested||requested===s.request)))return;
-      if(!force&&requested&&s.request===requested&&s.at>=Date.parse(requested)&&!s.retry)return;
-      if(result.pending>0){
-        setProblem("Envoi des relevés locaux avant la lecture de Bambu…");
-        if(force&&!requested)await save({...cur.current.db,bambuRequest:new Date().toISOString()});
+      const manual=localStorage.getItem(manualKey);
+      if(!historyDue({db:cur.current.db,session:s,boot:info.nonce,now,resume:resume.current,force,manual})){
+        resume.current=false;
+        if(s.retry>now&&Object.hasOwn(errors,s.code))setProblem(errors[s.code]);
         return;
       }
+      if(result.pending>0){
+        setProblem("Envoi des relevés locaux avant la lecture de Bambu…");
+        return;
+      }
+      resume.current=false;
       setBusy(true);setProblem("");
       try{
-        const latest=await recoverHistory({initial:cur.current.db,load:loadDb,write:persist,deep:force,
+        const latest=await recoverHistory({initial:cur.current.db,load:loadDb,write:persist,deep:!!manual,at:now,
           allowed:()=>allowed()&&live.current.info?.proof===info.proof&&live.current.available,
           read:since=>readHistory(info,since)});
-        retry.current=0;
-        localStorage.setItem(key,JSON.stringify({boot:info.nonce,at:Date.now(),request:requested||null}));
+        if(!active.current)return;
+        localStorage.setItem(key,JSON.stringify({boot:info.nonce,at:now,request:requested||null}));
+        if(manual&&localStorage.getItem(manualKey)===manual)localStorage.removeItem(manualKey);
+        announceRevision(latest.rev);
         if(allowed()&&latest.rev>cur.current.rev)replace(latest);
         setProblem("");
       }catch(e){
         const code=Object.hasOwn(errors,e.message)?e.message:"save";
-        retry.current=Date.now()+(code==="busy"?25000:code==="limit"?1800000:300000);
-        if(active.current)localStorage.setItem(key,JSON.stringify({...s,retry:retry.current,request:requested||null,code}));
+        if(!active.current)return;
+        const retry=Date.now()+(code==="busy"?25000:code==="limit"?1800000:300000);
+        localStorage.setItem(key,JSON.stringify({...s,retry,request:requested||null,code}));
         setProblem(errors[code]);
         if(!["busy","save"].includes(code))await report(code);
       }finally{setBusy(false)}
@@ -136,8 +138,9 @@ export default function BambuSync({visible,enabled,installed,result,error,db,cur
     const update=e=>{
       if(e.key===key){
         const s=session();
-        setProblem(s.retry&&s.code?errors[s.code]||"":"" );
+        setProblem(s.retry&&s.code?errors[s.code]||"":localStorage.getItem(manualKey)?"Vérification des 30 derniers jours en attente.":"");
       }
+      if(e.key===manualKey&&!e.newValue)setProblem("");
     };
     window.addEventListener("storage",update);
     return ()=>window.removeEventListener("storage",update);
@@ -146,6 +149,8 @@ export default function BambuSync({visible,enabled,installed,result,error,db,cur
   const local=enabled&&available&&info;
   async function manual(){
     if(local){
+      // Une lecture automatique dans un autre onglet ne doit pas consommer ce clic.
+      localStorage.setItem(manualKey,crypto.randomUUID());
       if(!allowed()||working.current){setProblem(errors.busy);return}
       return check(true);
     }
@@ -162,15 +167,16 @@ export default function BambuSync({visible,enabled,installed,result,error,db,cur
     <div><b>Historique Bambu Lab</b>
       <small role="status">{busy?"Lecture de l’historique…":alert||(!enabled&&remoteIssue)||(
         pending?"Synchronisation demandée · en attente de Brave sur le PC de l’atelier":
-        enabled&&running&&available?"Rattrapage automatique à l’ouverture de la session Windows":
+        enabled&&running&&available?"Synchronisation automatique active · à l’ouverture et après chaque impression":
         "Le PC de l’atelier récupère les impressions manquées via Brave.")}</small>
       {pending&&<small>Demande du {stamp(pending)} · reprise sur le PC relié</small>}
-      {sync&&<small>Dernière synchro le {stamp(sync.at)} · {plural(sync.added,"ajout")} · {plural(sync.completed,"mise")} à jour · {sync.known} déjà au journal{sync.review?" · "+sync.review+" à vérifier":""}</small>}
+      {sync&&<small>Dernière synchro{sync.mode==="auto"?" automatique":sync.mode==="manual"?" manuelle":""} le {stamp(sync.at)} · {plural(sync.added,"ajout")} · {plural(sync.completed,"mise")} à jour · {sync.known} déjà au journal{sync.review?" · "+sync.review+" à vérifier":""}</small>}
       {sync?.conflicts?.length>0&&<details><summary>Correspondances à vérifier</summary>
         {sync.conflicts.map((c,i)=><p key={i}>{c.date} · {c.time} · {c.name}</p>)}</details>}
-      <details><summary>Impressions réalisées PC éteint</summary>
+      <details><summary>Synchronisation et impressions réalisées PC éteint</summary>
         <p>Le journal complète les tâches disponibles dans ton historique Bambu au retour du PC. Garde Strate et <a href="https://makerworld.com/" rel="noreferrer" target="_blank">MakerWorld</a> connectés dans le même profil Brave. Depuis un autre appareil, le bouton met ta demande en attente sur le site privé.</p>
-        <p>Le bouton revérifie les 30 derniers jours. La reprise se fait aussi au démarrage et toutes les 30 minutes quand Brave est relié. Un arrêt ne débite rien. Seules les réussites avec une attribution AMS certaine débitent le stock. Vérifie les changements manuels et le fil externe dans « Stock à vérifier ». Les tirages absents de Bambu peuvent être ajoutés avec « Tâche ».</p>
+        <p>Strate vérifie Bambu à l’ouverture, au retour dans l’onglet et à la fin d’une impression. Les retours rapprochés sont regroupés. Si les détails tardent, Strate réessaie après 1 min 30 puis 5 min. Une vérification toutes les 30 min complète le suivi tant qu’un onglet Strate reste ouvert dans Brave.</p>
+        <p>Le bouton revérifie les 30 derniers jours. Un arrêt ne débite rien. Seules les réussites avec une attribution AMS certaine débitent le stock. Vérifie les changements manuels et le fil externe dans « Stock à vérifier ». Les tirages absents de Bambu peuvent être ajoutés avec « Tâche ».</p>
         <p><a href="/extensions/strate-makerworld-manuel.zip" download>Extension MakerWorld 1.4.0</a> · <a href="/bridge/agent.zip" download>Agent Windows</a></p>
       </details>
       {enabled&&problem===errors.login&&<a href="https://makerworld.com/" rel="noreferrer" target="_blank">Ouvrir MakerWorld</a>}
