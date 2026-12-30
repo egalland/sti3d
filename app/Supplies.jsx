@@ -5,6 +5,7 @@ import {ArrowUpRight,Boxes,Brush,Check,ChevronDown,CircleDot,ClipboardList,Downl
   Tags,Wrench,X} from 'lucide-react'
 import {fmt,money,shortDate,weight} from './data'
 import Field,{AttachmentDose} from './SeriesField.jsx'
+import BasketComparison from './BasketComparison.jsx'
 import {batch,mixedBatch,maxUnits} from './seriesPlan.js'
 import {tools,unitFor,paintDose,requirement} from './seriesKits.js'
 import {supplies,categories,titles,hints,amount,packLabel,rateLabel,sizeLabel,terms,supplier,byShop,orderText} from './seriesSupplies.js'
@@ -190,6 +191,7 @@ export default function Supplies({plan,catalog,active,totals,busy,failure,setPac
   const notice=report.orders.some(x=>x.offer?.note||x.warn)
   return <div className="fu" onFocus={e=>focus(e.target.closest('[data-supply]')?.dataset.supply||null)}
     onBlur={e=>{if(!e.relatedTarget?.closest('[data-supply]'))focus(null)}}>
+    {catalog.baskets&&<BasketComparison data={catalog.baskets}/>}
     <div className="fu-head">
       <div className="sr-chips" aria-label="Familles de fournitures">{filters.map(([id,label])=>
         <button key={id} aria-pressed={filter===id} onClick={()=>{choose(id);search('')}}>{label}</button>)}</div>

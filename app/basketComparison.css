@@ -1,0 +1,77 @@
+.fu .bc{border:1px solid var(--line);border-radius:20px;min-width:0;background:var(--paper)}
+.bc :is(.bc-head,.bc-head>div,.bc-options,.bc-post,.bc-advice,.bc-quote,.bc-import,.bc-shop li){display:flex;align-items:center;gap:12px}
+.bc .bc-head{justify-content:space-between;padding:18px var(--sr-pad);flex-wrap:wrap}
+.bc .bc-head h3{margin:0 0 3px}
+.bc .bc-head button[aria-expanded=true] svg{transform:rotate(180deg)}
+.bc .bc-icon{display:grid;place-items:center;flex:none;color:var(--sr-good);background:var(--sr-green);border-radius:15px;width:46px;height:46px}
+.bc .bc-open,.bc .bc-detail{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.bc .bc-open{border-top:1px solid var(--line);padding:20px var(--sr-pad)}
+.bc .bc-options{align-items:flex-end;flex-wrap:wrap;gap:12px 16px}
+.bc .bc-options label{display:grid;gap:4px;color:var(--muted);font-size:.84rem;min-width:0}
+.bc .bc-options select,.bc .bc-quote{border:1px solid var(--line);font-size:.92rem;font-weight:510;height:40px;padding:0 10px;border-radius:10px;background:var(--paper);color:var(--ink);max-width:100%;cursor:pointer}
+.bc .bc-quote:focus-within{outline:2px solid var(--accent)}
+.bc .bc-quote input:focus{outline:none}
+.bc .bc-routes,.bc .bc-shops,.bc .bc-yield{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.bc .bc-routes button{position:relative;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:15px;color:var(--ink);display:flex;flex-direction:column;justify-content:flex-end;gap:5px;width:auto;min-width:0;height:auto;padding:16px 18px;font:inherit;transition:border-color .15s,background .15s;white-space:normal}
+.bc .bc-routes button:hover{border-color:var(--ink)}
+.bc .bc-routes button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--wash)}
+.bc .bc-routes button span{align-self:stretch;display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:1rem;font-weight:600;line-height:1.28;margin-bottom:auto}
+.bc .bc-routes button strong{font-size:clamp(1.6rem,2.1vw,2.15rem);font-weight:620;letter-spacing:-.05em;margin-top:8px}
+.bc .bc-routes button small{display:block;line-height:1.3}
+.bc .bc-routes .bc-pending small:first-of-type{color:var(--sr-alert);font-weight:550}
+.bc .bc-advice{background:var(--sr-green);color:var(--sr-good);padding:12px 16px;border-radius:12px;font-size:.94rem}
+.bc .bc-advice b{font-size:inherit}
+.bc .bc-advice .sr-link{color:inherit;text-decoration-color:currentColor}
+.bc .bc-options label select{width:100%;padding-right:25px;appearance:auto}
+.bc .bc-import{background:var(--wash);padding:16px 18px;border-radius:12px;gap:14px;justify-content:space-between}
+.bc .bc-import label{display:grid;gap:6px;min-width:175px}
+.bc .bc-import p{margin-top:5px}
+.bc .bc-yield{padding:16px 18px;gap:14px 20px;background:var(--wash);border-radius:15px}
+.bc .bc-yield>div{display:grid;gap:4px}
+.bc .bc-yield strong{font-size:1.42rem;letter-spacing:-.04em}
+.bc .bc-shops{grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));align-items:start;gap:22px}
+.bc .bc-shop{padding-top:15px;border-top:1px solid var(--line);min-width:0}
+.bc .bc-shop :is(h4,.sr-between>b){font-size:1.12rem}
+.bc .bc-post{color:var(--muted);font-size:.9rem;margin:6px 0;gap:6px}
+.bc .bc-shop small{display:block}
+.bc .bc-shop ul{list-style:none;padding:0;margin:12px 0 0}
+.bc .bc-shop li{padding:12px 0;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line)}
+.bc .bc-shop li>div:first-child{min-width:0}
+.bc .bc-shop a{color:inherit;text-underline-offset:3px;text-decoration:underline;text-decoration-color:var(--line)}
+.bc .bc-shop a:hover{color:var(--accent-text);text-decoration-color:currentColor}
+.bc .bc-shop li a{font-size:.97rem;font-weight:580}
+.bc .bc-shop svg{display:inline;vertical-align:middle}
+.bc .bc-shop .bc-note{margin-top:3px;font-size:.83rem}
+.bc .bc-item-price{display:grid;gap:4px;text-align:right;max-width:36%;flex:none;padding-top:1px}
+.bc .bc-item-price small{font-size:.8rem}
+@media(min-width:1040px){
+  .bc .bc-shops:has(.bc-shop:only-child) ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+}
+@media(max-width:730px){
+  .bc .bc-head,.bc .bc-open{padding:14px}
+  .bc .bc-head>button,.bc .bc-detail .sr-between>.btn{width:100%;justify-content:center}
+  .bc .bc-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .bc .bc-options .sr-chips{grid-column:1/-1}
+  .bc .bc-options select,.bc .bc-quote input{font-size:1rem}
+  .bc .bc-routes{gap:8px}
+  .bc .bc-routes button{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:12px 13px}
+  .bc .bc-routes button span{margin-bottom:0;justify-content:flex-start;font-size:.92rem}
+  .bc .bc-routes button strong{margin:0;font-size:1.22rem;text-align:right}
+  .bc .bc-routes button small{font-size:.79rem}
+  .bc .bc-routes button small:last-child{text-align:right}
+  .bc .bc-import{align-items:stretch;flex-direction:column;padding:13px}
+  .bc .bc-yield{grid-template-columns:1fr;padding:12px}
+  .bc .bc-yield>div{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px}
+  .bc .bc-yield strong{grid-row:1/3;grid-column:2;font-size:1.12rem}
+  .bc .bc-yield>div+div{padding-top:10px;border-top:1px solid var(--line)}
+}
+@media(max-width:490px){
+  .bc .bc-head .bc-icon{display:none}
+  .bc .bc-options label{width:100%}
+  .bc .bc-options label select{padding:0 6px;font-size:.88rem}
+  .bc .bc-options label:nth-of-type(3){grid-column:1/-1}
+  .bc .bc-options label:last-child{grid-column:1/-1}
+  .bc .bc-options .sr-chips button{font-size:.84rem;padding:8px 11px}
+  .bc .bc-routes button small:last-child{display:none}
+  .bc .bc-routes button small:first-of-type{grid-column:1/-1}
+}

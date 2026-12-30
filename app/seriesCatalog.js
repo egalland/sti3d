@@ -1,6 +1,7 @@
 import {validDay} from './market.js'
 import {parts,maxUnits,pricedKeys} from './seriesPlan.js'
 import {attachments,isTool,unitFor} from './seriesKits.js'
+import {basketKeys} from './seriesBaskets.js'
 
 const check=(condition,error='Données de série invalides.')=>{if(!condition)throw Error(error)}
 const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
@@ -14,6 +15,33 @@ const measure=(k,n,max=100000)=>unitFor(k)?money(n,max):integer(n,max)
 const picks=(o,test)=>{check(object(o)&&Object.keys(o).every(k=>Object.hasOwn(test,k)&&test[k](o[k])))}
 export const validAsset=name=>typeof name==='string'&&/^[a-f0-9]{64}\.(?:3mf|webp|stl|pdf)$/.test(name)
 export const seriesRoot='series-v1/'
+
+export function checkBaskets(data){
+  const price=n=>money(n,1000)&&Math.abs(n*100-Math.round(n*100))<1e-8
+  const cleanURL=url=>link(url)&&!/[?#\\\s]/.test(url)
+  check(object(data)&&validDay(data.checked)&&list(data.stores,3)&&list(data.offers,60))
+  const doses={glue:20,pads:20,paint:6,tape:2000,filler:500}
+  check(object(data.basis)&&Object.keys(data.basis).length===Object.keys(doses).length&&
+    Object.entries(doses).every(([k,max])=>money(data.basis[k],max)&&data.basis[k]>0))
+  check(new Set(data.stores.map(s=>s?.domain)).size===data.stores.length&&data.stores.filter(s=>s?.import).length<=1)
+  for(const s of data.stores){
+    check(object(s)&&text(s.name,40)&&text(s.terms,260)&&text(s.domain,100)&&/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s.domain)&&
+      price(s.shipping)&&price(s.freeFrom)&&(s.freeFrom||!s.shipping)&&
+      (s.import==null||typeof s.import==='boolean')&&(s.url==null||cleanURL(s.url)))
+  }
+  const choices=new Map()
+  for(const o of data.offers){
+    check(object(o)&&basketKeys.includes(o.key)&&integer(o.store,data.stores.length-1)&&
+      integer(o.count,100000,1)&&price(o.price)&&o.price>0&&text(o.name,150)&&text(o.seller,90)&&
+      cleanURL(o.url)&&o.url.startsWith('https://'+data.stores[o.store].domain+'/')&&
+      (o.note==null||text(o.note,220))&&(o.brushes==null||o.key==='pots'&&integer(o.brushes,1000,1))&&
+      (o.short==null||o.key==='brush'&&typeof o.short==='boolean')&&
+      (o.key==='card'?['white','kraft'].includes(o.paper):o.paper==null))
+    choices.set(o.key,(choices.get(o.key)||0)+1)
+  }
+  check(basketKeys.every(k=>choices.has(k)||k==='brush'&&data.offers.some(o=>o.brushes)))
+  check([...choices.values()].reduce((v,n)=>v*n,1)<=1000000)
+}
 
 export function catalogAssets(catalog){
   const files=new Map()
@@ -97,6 +125,7 @@ export function catalogAssets(catalog){
     check(list(catalog.delivery,10))
     for(const d of catalog.delivery)check(text(d.name,90)&&text(d.condition,140)&&money(d.price)&&link(d.url))
   }
+  if(catalog.baskets!=null)checkBaskets(catalog.baskets)
   return files
 }
 

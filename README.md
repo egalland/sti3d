@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v27** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v28** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -47,6 +47,18 @@ L’onglet **Fournitures** (`#supplies`) rassemble les prix du catalogue privé,
 6. Cliquer sur **Enregistrer** pour conserver les prix, les quantités en réserve et les choix du plan sur le compte propriétaire. Aucune commande, impression ou sortie de stock n’est effectuée.
 
 Les anciens catalogues peuvent omettre l’outillage et les consommables de fixation. Les tarifs et liens réels, les stocks et les préférences sont conservés dans le stockage privé du site.
+
+## Comparer les paniers livrés
+
+Dans **Fournitures**, ouvrir **Comparer les paniers**. Cette simulation apparaît si le catalogue privé contient des offres de paniers. Elle fonctionne même avec un plan vide. Les liens `/?panier=atelier#supplies` et `/?panier=serie#supplies` ouvrent directement les deux formats.
+
+- **Un lot de chaque** choisit un conditionnement par type utile, avec les outils. Les pinceaux inclus dans un lot de godets sont décomptés du besoin. Le calcul utilise de la peinture à répartir, les palettes prêtes restent disponibles dans le plan.
+- **Série de 10** impose de quoi assembler au moins dix porte-clés à un switch, dix paniers à peindre et dix plaques. Le nombre de kits dépend de la première fourniture épuisée. Le coût par pièce exclut l’outillage, le filament, le travail et le transport.
+- Choisir le papier, la contenance minimale des six couleurs, le conditionnement des pinceaux et le nombre maximal de sites. Le comparatif regroupe les lots avant de calculer le port standard et applique une seule fois les seuils de livraison par site. Les offres retenues peuvent provenir de plusieurs vendeurs.
+- Les combinaisons dont l’importation reste à chiffrer indiquent un montant provisoire et le seuil à respecter. Pour les intégrer au classement, saisir le total **du seul site concerné**, livraison et droits compris. Ce montant remplace son sous-total livré. Vérifier les prix, les variantes, les conditions de livraison et les quantités avant achat.
+- **Télécharger ce panier** fournit une liste de liens et de montants par site. Les simulations restent temporaires, sans modifier le stock, les tarifs du plan ou les paniers chez les vendeurs.
+
+Les offres datées et les conditions de livraison relèvent du catalogue privé. Les versions antérieures du catalogue fonctionnent sans cette section.
 
 ## Choisir une idée dans la veille Etsy
 
