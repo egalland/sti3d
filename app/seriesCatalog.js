@@ -1,5 +1,6 @@
 import {validDay} from './market.js'
 import {parts,maxUnits} from './seriesPlan.js'
+import {kitParts} from './seriesKits.js'
 
 const check=(condition,error='Données de série invalides.')=>{if(!condition)throw Error(error)}
 const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
@@ -10,7 +11,7 @@ const text=(s,n=180)=>typeof s==='string'&&s.trim().length>0&&s.length<=n&&!/[\u
 const link=url=>text(url,350)&&/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(url)
 const list=(v,max,min=1)=>Array.isArray(v)&&v.length>=min&&v.length<=max
 const picks=(o,test)=>{check(object(o)&&Object.keys(o).every(k=>Object.hasOwn(test,k)&&test[k](o[k])))}
-export const validAsset=name=>typeof name==='string'&&/^[a-f0-9]{64}\.(?:3mf|webp|stl)$/.test(name)
+export const validAsset=name=>typeof name==='string'&&/^[a-f0-9]{64}\.(?:3mf|webp|stl|pdf)$/.test(name)
 export const seriesRoot='series-v1/'
 
 export function catalogAssets(catalog){
@@ -33,12 +34,30 @@ export function catalogAssets(catalog){
     validDay(catalog.event)&&catalog.cutoff<=catalog.event&&text(catalog.label,48))
   check(list(catalog.products,50)&&list(catalog.mixes,20,0)&&list(catalog.instagram,20,0))
   const ids=new Set()
+  const season=catalog.easter
+  if(season){
+    check(text(season.label,48)&&validDay(season.event)&&validDay(season.cutoff)&&season.cutoff<=season.event)
+    record(season.pattern,'panier-de-paques-a4','pdf')
+    record(season.img,'panier-de-paques','webp')
+    check(list(season.tiers,15,0)&&season.tiers.every(t=>integer(t.min,10000,1)&&money(t.price)&&t.price>0))
+    check(list(season.post,12)&&season.post.every((d,i)=>integer(d.max,30000,1)&&money(d.home)&&money(d.relay)&&
+      (!i||season.post[i-1].max<d.max)))
+    check(list(season.forms,12)&&season.forms.every(x=>key(x.key)&&text(x.name,48)))
+    for(const x of season.forms)record(x.file,x.key,'stl')
+    check(list(season.benchmarks,16,0)&&season.benchmarks.every(x=>text(x.label,110)&&money(x.price)&&/^[1-9]\d{0,19}$/.test(x.id)))
+    check(catalog.products.some(p=>p.kit))
+  }
   for(const p of catalog.products){
     check(key(p.key)&&!ids.has(p.key)&&text(p.name,64)&&text(p.unit,32)&&text(p.dims)&&text(p.how,600)&&text(p.note,400))
     check(typeof p.seasonal==='boolean'&&integer(p.qty,maxUnits,2)&&integer(p.pc,100,1)&&
       parts.every(k=>integer(p[k],100))&&['consumables','inbound','design','ship','price','manual'].every(k=>money(p[k]))&&p.price>0)
     check(list(p.refs,25,0)&&new Set(p.refs.map(r=>r.id)).size===p.refs.length)
     for(const r of p.refs)check(typeof r.id==='string'&&/^[1-9]\d{0,19}$/.test(r.id)&&text(r.label)&&typeof r.indirect==='boolean')
+    if(p.kit!=null){
+      check(season&&['duo','basket'].includes(p.kit)&&p.seasonal&&integer(p.parcel,season.post.at(-1).max,1))
+      check(p.pc<=season.forms.length&&!p.switch&&!p.ring)
+      if(p.cardSheet)record(p.cardSheet,p.key+'-cartes-a4','pdf')
+    }
     record(p.img,p.key,'webp')
     tray(p.one,p.key+'-x1')
     tray(p.lot,p.key+'-x'+p.qty)
@@ -54,16 +73,19 @@ export function catalogAssets(catalog){
   for(const m of catalog.mixes){
     check(key(m.key)&&!ids.has(m.key)&&text(m.name,100)&&object(m.items)&&
       Object.keys(m.items).length>0&&Object.entries(m.items).every(([k,n])=>catalog.products.some(p=>p.key===k)&&integer(n,maxUnits,1)))
+    check((m.easter===undefined||typeof m.easter==='boolean')&&Object.keys(m.items)
+      .every(k=>!!catalog.products.find(x=>x.key===k).kit===!!m.easter))
     tray(m,m.key)
     if(m.img)record(m.img,m.key,'webp')
     ids.add(m.key)
   }
   if(catalog.gauge)record(catalog.gauge,'calibre-switch','stl')
-  for(const k of parts){
+  for(const k of season?[...parts,...kitParts]:parts){
     const offers=catalog.offers[k]
     check(list(offers,12)&&offers.every(o=>text(o.name,100)&&money(o.price)&&integer(o.count,10000,1)&&link(o.url)))
   }
   for(const s of catalog.instagram)check(text(s.label,100)&&text(s.note,240)&&link(s.url)&&
+    (s.from==null||['likes','saved','both'].includes(s.from))&&
     /^https:\/\/www\.instagram\.com\/(p|reel|explore\/tags)\/[a-zA-Z0-9_%-]+\/$/.test(s.url))
   if(catalog.delivery!=null){
     check(list(catalog.delivery,10))
@@ -74,19 +96,27 @@ export function catalogAssets(catalog){
 
 const amount=n=>money(n),percent=n=>money(n,100)
 export function validatePrefs(prefs,catalog){
-  check(object(prefs)&&Object.keys(prefs).every(k=>['settings','products','packing'].includes(k)))
+  check(object(prefs)&&Object.keys(prefs).every(k=>['settings','products','packing'].includes(k)||k==='kit'&&!!catalog.easter))
+  if(prefs.kit!==undefined)picks(prefs.kit,{
+    mode:v=>['sealed','bulk'].includes(v),dose:n=>money(n,3)&&n>=.1,extra:n=>money(n,100),
+    minutes:n=>money(n,180),grass:n=>money(n,250),protection:amount
+  })
   picks(prefs.settings||{},{
+    easterCutoff:d=>!!catalog.easter&&validDay(d)&&d<=catalog.easter.event&&Date.parse(catalog.easter.event)-Date.parse(d)<=365*86400000,
     share:percent,coverage:percent,fee:n=>money(n,99),fixed:amount,pack:amount,labour:amount,loss:n=>money(n,95),
     margin:n=>money(n,99),cutoff:d=>validDay(d)&&d<=catalog.event&&Date.parse(catalog.event)-Date.parse(d)<=365*86400000
   })
   const inventory=prefs.packing||{}
-  check(object(inventory)&&Object.keys(inventory).every(k=>parts.includes(k)))
+  check(object(inventory)&&Object.keys(inventory).every(k=>parts.includes(k)||catalog.easter&&kitParts.includes(k)))
   for(const entry of Object.values(inventory))picks(entry,{count:n=>integer(n,10000,1),price:amount,stock:n=>integer(n,100000)})
   const products=prefs.products||{}
   check(object(products))
   for(const [id,p] of Object.entries(products)){
-    check(catalog.products.some(x=>x.key===id),'Ce modèle ne fait plus partie du catalogue.')
+    const product=catalog.products.find(x=>x.key===id)
+    check(product,'Ce modèle ne fait plus partie du catalogue.')
     picks(p,{stock:n=>integer(n,100000),validated:v=>typeof v==='boolean',target:v=>v===null||integer(v,100000),
+      postMode:v=>!!product.kit&&['home','relay','custom'].includes(v),
+      parcel:n=>!!product.kit&&integer(n,catalog.easter.post.at(-1).max,1),
       price:n=>amount(n)&&n>0,ship:amount,manual:amount,consumables:amount,inbound:amount,design:amount,
       quantity:n=>n===null||integer(n,maxUnits)})
   }
@@ -99,7 +129,7 @@ export async function uploadAsset(bucket,{name,content}){
   check(validAsset(name)&&typeof content==='string'&&content.length<=1250000)
   const data=Uint8Array.from(atob(content),ch=>ch.charCodeAt(0))
   const starts=(pos,s)=>[...s].every((c,i)=>data[pos+i]===c.charCodeAt(0))
-  check(name.endsWith('.3mf')?starts(0,'PK\u0003\u0004'):name.endsWith('.webp')?
+  check(name.endsWith('.pdf')?starts(0,'%PDF-'):name.endsWith('.3mf')?starts(0,'PK\u0003\u0004'):name.endsWith('.webp')?
     starts(0,'RIFF')&&starts(8,'WEBP'):data.length>=134&&data.length===84+50*new DataView(data.buffer).getUint32(80,true))
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
   check(name.split('.')[0]===Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),'Contenu incomplet.')

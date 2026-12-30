@@ -2,6 +2,7 @@ import {availableStock} from './market.js'
 import {filamentPlan} from './filamentPlan.js'
 import {fallbackCosts,readCosts} from './profit.js'
 import {forecast} from './seriesDemand.js'
+import {kitOptions,kitParts,kitNeed,requirement,supplyKeys,parcelOptions,supplyPreset} from './seriesKits.js'
 
 const sum=(values,fn)=>values.reduce((n,value)=>n+fn(value),0)
 const mass=g=>Math.round(g*1e6)/1e6
@@ -12,18 +13,27 @@ export const parts=['switch','ring']
 export function scenarios(catalog,db,prefs={}){
   const read=readCosts({...fallbackCosts,...db.settings})
   const base=read.values||fallbackCosts
-  const settings={share:20,coverage:50,cutoff:catalog.cutoff,
+  const settings={share:20,coverage:50,cutoff:catalog.cutoff,easterCutoff:catalog.easter?.cutoff,
     fee:Math.max(11.64,base.fee),fixed:Math.max(.5,base.fixed),pack:base.pack,
     labour:base.labour||15,loss:Math.max(5,base.loss),margin:base.margin,
     ...prefs.settings}
   const packing={}
-  for(const key of parts){
+  const kit=kitOptions(catalog,prefs)
+  for(const key of kit?[...parts,...kitParts]:parts){
     const first=catalog.offers[key][0]
     const v={price:first.price,count:first.count,stock:0,...prefs.packing?.[key]}
     packing[key]={...v,rate:v.price/v.count}
   }
-  return {settings,packing,inventory:availableStock(db),base,complete:!read.error&&base.machine!=null,
-    products:catalog.products.map(p=>({...p,stock:0,validated:false,...prefs.products?.[p.key]}))}
+  return {settings,packing,kit,inventory:availableStock(db),base,complete:!read.error&&base.machine!=null,
+    products:catalog.products.map(p=>{
+      const current={...p,stock:0,validated:false,...prefs.products?.[p.key]}
+      if(p.kit&&current.postMode!=='custom'){
+        const prices=parcelOptions(catalog,current)
+        const rate=prices[current.postMode==='relay'?1:0]
+        if(rate)current.ship=rate.price
+      }
+      return current
+    })}
 }
 
 // Prefer a measured partial tray. Without a trusted slice, show separate runs.
@@ -42,6 +52,26 @@ export function batch(plan,product,n){
 export function mixedBatch(plan,mix){
   const rows=Object.entries(mix.items).map(([id,n])=>({product:plan.products.find(p=>p.key===id),n}))
   return {cycles:1,...trayPrice(plan,rows,[{tray:mix,times:1}])}
+}
+
+// Scénario indépendant du plan courant. Ne pas écraser les tarifs et les
+// réserves du propriétaire pour prévisualiser une première petite commande.
+export function pilotBatch(catalog,plan){
+  if(!catalog.easter)return null
+  const mix=catalog.mixes.find(m=>m.easter&&Object.keys(m.items).length===2&&Object.values(m.items).every(n=>n===1))
+  if(!mix)return null
+  const small=supplyPreset(catalog,1)
+  const overrides={...small}
+  const count=Math.max(0,2-plan.packing.sealed.stock)
+  const ready=catalog.offers.sealed[0]
+  overrides.sealed={count:1,price:Math.min(ready.price/ready.count,...catalog.easter.tiers.filter(t=>count>=t.min).map(t=>t.price))}
+  const packing={...plan.packing}
+  for(const [key,offer] of Object.entries(overrides)){
+    const stock=plan.packing[key].stock
+    packing[key]={...offer,stock,rate:offer.price/offer.count}
+  }
+  const prices=mode=>mixedBatch({...plan,packing,kit:{...plan.kit,mode}},mix)
+  return {mix,ready:prices('sealed'),bulk:prices('bulk'),palette:overrides.sealed.price}
 }
 
 function printed(plan,trays){
@@ -74,13 +104,7 @@ function printed(plan,trays){
 }
 
 export function shopping(packing,need){
-  return parts.map(key=>{
-    const offer=packing[key],required=need[key]||0
-    const missing=Math.max(0,required-offer.stock)
-    const packs=Math.ceil(missing/offer.count)
-    return {key,...offer,required,missing,packs,buy:packs*offer.price,left:offer.stock+packs*offer.count-required,
-      cost:offer.rate*required}
-  }).filter(x=>x.required)
+  return supplyKeys(packing).map(key=>({key,...requirement(packing[key],need[key]||0)})).filter(x=>x.required)
 }
 function trayPrice(plan,rows,trays){
   const {settings:s,packing}=plan
@@ -88,16 +112,18 @@ function trayPrice(plan,rows,trays){
   const n=total(()=>1),pieces=total(p=>p.pc)
   const measure=printed(plan,trays)
   const {filament,power,equipment}=measure
-  const needs=Object.fromEntries(parts.map(k=>[k,total(p=>p[k])]))
+  const needs=Object.fromEntries(supplyKeys(packing).map(k=>[k,mass(total(p=>parts.includes(k)?p[k]:kitNeed(plan.kit,p)[k]||0))]))
   const supply=shopping(packing,needs)
-  const hardware=sum(supply,o=>o.cost)
+  const hardware=sum(supply,o=>o.key==='box'?0:o.cost)
   const consumables=total(p=>p.consumables),inbound=total(p=>p.inbound),design=total(p=>p.design)
   const materials=filament+hardware+consumables
   const wastage=(filament+power+equipment)*s.loss/(100-s.loss)
-  const wrap=total(p=>Math.min(p.manual,3)),assembly=total(p=>Math.max(0,p.manual-3))
+  const filling=total(p=>p.kit&&plan.kit.mode==='bulk'?plan.kit.minutes:0)
+  const wrap=total(p=>Math.min(p.manual,3)),assembly=total(p=>Math.max(0,p.manual-3))+filling
   const upfront=materials+power+equipment+wastage+inbound+design+assembly*s.labour/60
   const shipping=total(p=>p.ship),revenue=total(p=>p.price)
-  const fees=revenue*s.fee/100+s.fixed*n,pack=n*s.pack
+  // Sur un kit, la boîte et les protections se substituent au forfait de l’atelier.
+  const fees=revenue*s.fee/100+s.fixed*n,pack=total(p=>p.kit?packing.box.rate+plan.kit.protection:s.pack)
   const distribution=shipping+fees+pack+wrap*s.labour/60
   const cost=upfront+distribution,net=revenue-cost
   const spread=(revenue-distribution)/n
@@ -105,7 +131,7 @@ function trayPrice(plan,rows,trays){
   const required=spread<=0?null:Math.max(1,Math.ceil(upfront/spread-1e-8))
   const minPrice=ceiling(noFee/(1-s.fee/100))
   const targetPrice=s.fee+s.margin<100?ceiling(noFee/(1-(s.fee+s.margin)/100)):null
-  return {...measure,n,pieces,supply,needs,hardware,consumables,inbound,design,materials,wastage,wrap,assembly,
+  return {...measure,n,pieces,supply,needs,hardware,consumables,inbound,design,materials,wastage,wrap,assembly,filling,
     labour:(assembly+wrap)*s.labour/60,upfront,shipping,revenue,fees,pack,cost,net,spread,required,
     unitCost:cost/n,unitNet:net/n,ratio:revenue?net*100/revenue:null,minPrice,targetPrice,
     perHour:net*3600/measure.seconds,buy:sum(supply,o=>o.buy),complete:plan.complete}
@@ -140,7 +166,7 @@ export function suggestion(plan,p,evidence,today){
 export function basket(plan,rows){
   const active=rows.filter(x=>x.n>0)
   const runsTotal=key=>sum(active,x=>x[key])
-  const need=Object.fromEntries(parts.map(k=>[k,sum(active,x=>x.needs[k])]))
+  const need=Object.fromEntries(supplyKeys(plan.packing).map(k=>[k,sum(active,x=>x.needs[k]||0)]))
   const supply=shopping(plan.packing,need)
   const stock=active.length?printed(plan,active.map(x=>({times:1,tray:{parts:x.rolls,seconds:x.seconds}}))):null
   return {supply,stock,buy:sum(supply,o=>o.buy),

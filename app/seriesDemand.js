@@ -57,7 +57,8 @@ export function benchmark(product,evidence){
 
 export function forecast(product,evidence,settings,choice,today=parisDay()){
   const bench=benchmark(product,evidence)
-  const days=product.seasonal?Math.max(0,1+elapsed(settings.cutoff,today)):30
+  const cutoff=product.kit?settings.easterCutoff:settings.cutoff
+  const days=product.seasonal?Math.max(0,1+elapsed(cutoff,today)):30
   const manual=choice.target!=null
   const estimate=manual?choice.target:bench.units==null?null:bench.units*days/30*settings.share/100
   const goal=days&&estimate!=null?Math.round(estimate*settings.coverage/100):0

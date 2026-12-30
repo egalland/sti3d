@@ -28,8 +28,11 @@ function meshProgram(gl) {
     "layout(location=0) in vec3 point;",
     "uniform mat3 turn;",
     "uniform vec2 scale;",
+    "uniform float reliefScale;",
+    "out float relief;",
     "out vec3 p;",
     "void main() {",
+    "  relief = reliefScale>0. ? .29*smoothstep(.64,.96,point.z*reliefScale)-.06 : 0.;",
     "  p = turn * point;",
     "  gl_Position = vec4(p.xy * scale, -p.z * .8, 1.0);",
     "}"
@@ -37,6 +40,7 @@ function meshProgram(gl) {
   attach(gl.FRAGMENT_SHADER, "#version 300 es\n" + [
     "precision highp float;",
     "in vec3 p;",
+    "in float relief;",
     "uniform vec3 tint;",
     "out vec4 finalColor;",
     "void main() {",
@@ -48,7 +52,7 @@ function meshProgram(gl) {
     "  float edge = pow(1.-clamp(n.z,0.,1.),3.);",
     "  vec3 light = tint * (.49 + .09*n.y + .47*key + .24*fill + .065*p.z);",
     "  light += vec3(.91,.95,1.) * (.11*glint + .18*back + .035*edge);",
-    "  finalColor = vec4(light, 1.);",
+    "  finalColor = vec4(light + tint*relief, 1.);",
     "}"
   ].join("\n"));
   gl.linkProgram(program);
@@ -61,7 +65,7 @@ function orientation(azimuth, pitch) {
   return [c,-s*v,s*u, s,c*v,-c*u, 0,u,v];
 }
 
-async function sceneFor(file,color) {
+async function sceneFor(file,color,emphasizeRelief=false) {
   const mesh=await meshFrom(file);
   // Never normalize the cached source in-place. It may also be used for measurements.
   const points=mesh.points.slice();
@@ -87,7 +91,10 @@ async function sceneFor(file,color) {
     : [{first:0,count,tint}];
   const diameter=Math.hypot(...dims);
   const above={halfW:Math.max(.001,dims[0]/diameter),halfH:Math.max(.001,dims[1]/diameter)};
-  return {points,faces:mesh.faces,groups,azimuth,pitch,halfW,halfH,above};
+  // A true top projection hides vertical walls. On relief kits distinguish
+  // the top ridges from the base by brightness, without changing geometry.
+  const reliefScale=emphasizeRelief&&dims[2]>0?diameter/dims[2]:0;
+  return {points,faces:mesh.faces,groups,azimuth,pitch,halfW,halfH,above,reliefScale};
 }
 
 function screenFit(scene,w,h) {
@@ -111,6 +118,7 @@ function gpuRenderer(gl,scene) {
   if (scene.faces) upload(gl.ELEMENT_ARRAY_BUFFER,scene.faces);
   if (gl.getError()!==gl.NO_ERROR) meshError();
   const tint=gl.getUniformLocation(program,"tint");
+  gl.uniform1f(gl.getUniformLocation(program,"reliefScale"),scene.reliefScale);
   const turn=gl.getUniformLocation(program,"turn"), scale=gl.getUniformLocation(program,"scale");
   const indexed=!!scene.faces;
   scene.points=scene.faces=null;
@@ -187,7 +195,12 @@ function softwareRenderer(ctx,scene) {
                 const back=Math.max(0,.49*nx+.78*ny-.39*nz);
                 const glint=Math.pow(Math.max(0,-.326*nx+.395*ny+.86*nz),14);
                 const glow=.11*glint+.18*back+.035*(1-nz)**3;
-                const light=.49+.09*ny+.47*key+.24*fill+.065*pixelZ/factor;
+                let light=.49+.09*ny+.47*key+.24*fill+.065*pixelZ/factor;
+                if (scene.reliefScale) {
+                  const height=(p[a+2]+p[b+2]+p[c+2])*scene.reliefScale/3;
+                  const mix=Math.min(1,Math.max(0,(height-.64)/.32));
+                  light+=.29*mix*mix*(3-2*mix)-.06;
+                }
                 red=(tint[0]*light+.91*glow)*255;
                 green=(tint[1]*light+.95*glow)*255;
                 blue=(tint[2]*light+glow)*255;
@@ -223,8 +236,8 @@ export async function renderThumbnail(file,color) {
   return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve(blob):reject(new Error("Aperçu indisponible.")),"image/webp",.9));
 }
 
-export async function show3d(container,file,color) {
-  const scene=await sceneFor(file,color);
+export async function show3d(container,file,color,{emphasizeRelief=false}={}) {
+  const scene=await sceneFor(file,color,emphasizeRelief);
   let canvas=document.createElement("canvas");
   // Some browsers expose WebGL via a software driver. For those contexts
   // use the bounded CPU renderer to avoid duplicating large buffers.

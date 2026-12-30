@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v25** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v26** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -24,6 +24,16 @@ L’onglet `#series` compare le coût d’un article vendu, d’un plateau compl
 La distribution démarre sans données personnelles. Le propriétaire lit le catalogue et les fichiers par `GET /api/series`. Le paramètre `demand` reçoit la révision du catalogue. Le paramètre `asset` désigne un fichier autorisé par le manifeste actif. Les réglages validés s’enregistrent par `PUT` avec révision et contrôle de concurrence. Les données sont stockées à part dans `series-v1/` et restent hors de l’archive de la collection.
 
 Le poste de veille signe séparément les actions `seriesAsset`, `seriesManifest` et `seriesCheck` sur `POST /api/series`. Il dépose les fichiers adressés par leur empreinte SHA-256, puis le manifeste une fois tous les fichiers présents. Les contrôles de format figurent dans `app/seriesCatalog.js`, les exemples fictifs dans `app/seriesPlan.test.mjs`. Aucun lien Instagram n’est chargé automatiquement. Les observations sociales et les tarifs de fournisseurs sont des relevés datés. Les estimations Etsy sont recalculées à l’ouverture ou à l’actualisation de la veille dans l’onglet.
+
+### Pâques et kits à peindre
+
+Le filtre **Pâques** est disponible lorsque le catalogue privé définit cette saison. Le lien `?serie=paques#series` ouvre directement les kits. Les dates limites des deux fêtes se règlent séparément. Un prix affiché ou un repérage sur Instagram ne déclenche aucune suggestion de stock en l’absence d’un volume ou d’un objectif manuel.
+
+- Le **duo** et le **panier** partagent le mode de peinture, les tarifs et les réserves. Les petits et grands lots modifient les prix et les conditionnements en conservant les quantités disponibles. Le prix des palettes est sélectionné manuellement. Pour les bidons, la réserve correspond au volume de la teinte la moins fournie. Le calcul inclut six couleurs, le surplus de dosage, les godets et le temps de remplissage.
+- Le seuil de comparaison tient compte des achats par lots entiers, des remises sur les palettes et du temps de dosage, en partant sans réserve. Un premier avantage peut disparaître au réapprovisionnement suivant. La plage continue est contrôlée jusqu’à 999 kits. Les références, le dosage et les durées sont à ajuster aux conditions réelles.
+- La boîte et la protection remplacent le forfait d’emballage sur ces kits. Le port suit le poids du colis fermé pour les modes à domicile et en point de retrait. La saisie directe du montant le fixe jusqu’à la prochaine sélection. Les plateaux mixtes et l’essai en petits lots sont des simulations indépendantes du plan.
+- Le patron A4, les STL, les tranchages 3MF et leurs aperçus restent réservés au propriétaire. Vérifier les prototypes, l’adhérence, le conditionnement, le poids et les obligations de sécurité avant toute commercialisation. Le calcul ne vaut pas validation physique ou réglementaire.
+- Les repérages volontaires depuis les enregistrements et les comptes découverts via les mentions J’aime restent dans le catalogue privé. Le site ne se connecte pas à Instagram et ne charge aucun lecteur automatiquement.
 
 ## Choisir une idée dans la veille Etsy
 

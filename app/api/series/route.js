@@ -27,7 +27,7 @@ export async function GET(request){
     const source=await env.BUCKET.get(seriesRoot+'files/'+name)
     if(!source)return json({},404)
     const image=name.endsWith('.webp')
-    return new Response(source.body,{headers:{...headers,'Content-Type':image?'image/webp':'application/octet-stream',
+    return new Response(source.body,{headers:{...headers,'Content-Type':image?'image/webp':name.endsWith('.pdf')?'application/pdf':'application/octet-stream',
       'Content-Length':String(source.size),'Content-Disposition':(image?'inline':'attachment')+'; filename="'+file+'"',
       'Cross-Origin-Resource-Policy':'same-origin'}})
   }
