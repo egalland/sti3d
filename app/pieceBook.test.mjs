@@ -55,8 +55,9 @@ test("Une quantité manuelle ne multiplie pas les maillages",()=>{
   assert.equal(scene(manual).pieces.filter(p=>p.mesh).length,3);
   assert.equal(scene(manual).pieces.filter(p=>!p.mesh&&p.shared).length,1);
 });
-test("Test et Don filtrent les plateaux, pièces séparées et groupes après sauvegarde",async()=>{
-  for(const tag of ["test","don"]){
+test("Test, Don et Poubelle filtrent les plateaux, pièces séparées et groupes après sauvegarde",async()=>{
+  const filters=["test","don","poubelle"];
+  for(const tag of filters){
     for(const [initial,count] of [[db,1],[split,1],[grouped,2]]){
       const item=book(initial).items.find(i=>initial===split?i.members[0].index===0:initial!==grouped||i.group);
       const changed=updateBook(initial,v=>editItem(v,item,{tag}));
@@ -65,9 +66,19 @@ test("Test et Don filtrent les plateaux, pièces séparées et groupes après sa
       assert.equal(book(restored).items.find(i=>i.id===item.id).tag,tag);
       assert.equal(scene(restored,tag).pieces.length,1);
       assert.equal(scene(restored,tag).pieces[0].components??1,count);
-      assert.equal(scene(restored,tag==="test"?"don":"test").pieces.length,0);
+      for(const other of filters)if(other!==tag)assert.equal(scene(restored,other).pieces.length,0);
     }
   }
+});
+test("Le tag Poubelle peut être retiré sans supprimer la pièce, le tirage ni les mouvements de stock",()=>{
+  const item=book(db).items[0];
+  const tagged=updateBook(db,v=>editItem(v,item,{tag:"poubelle"}));
+  assert.equal(tagged.journal,db.journal);
+  assert.equal(tagged.spools,db.spools);
+  assert.equal(scene(tagged).pieces.length,scene(db).pieces.length);
+  const cleared=updateBook(tagged,v=>editItem(v,item,{tag:""}));
+  assert.deepEqual(book(cleared).items,book(db).items);
+  assert.equal(scene(cleared,"poubelle").pieces.length,0);
 });
 test("La validation interdit les tags inconnus, indices absents et membres répétés",()=>{
   assert.doesNotThrow(()=>checkBook(grouped.pieceBook));

@@ -1,10 +1,10 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v39** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v40** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Pièces, plateaux et tags
 
-Le Journal s’ouvre sur **Impressions** avec les tâches de la machine, leurs coûts et leurs médias. **Pièces** affiche les tirages réussis, avec une fiche par plateau au départ et les éventuelles pièces archivées hors journal. Le filtre **Tous les tags** propose Perso, Stock, Vente, Vendu, Test, Don et Sans tag. La sélection suit le passage entre Journal et Galerie. Ces tags sont des indications de classement. Ils ne créent aucune vente ni aucun mouvement de filament.
+Le Journal s’ouvre sur **Impressions** avec les tâches de la machine, leurs coûts et leurs médias. **Pièces** affiche les tirages réussis, avec une fiche par plateau au départ et les éventuelles pièces archivées hors journal. Le filtre **Tous les tags** propose Perso, Stock, Vente, Vendu, Test, Don, Poubelle et Sans tag. Le tag **Poubelle** se retire comme les autres et ne supprime aucune pièce. La sélection suit le passage entre Journal et Galerie. Ces tags sont des indications de classement. Ils ne créent aucune vente ni aucun mouvement de filament.
 
 **Organiser** permet de nommer une pièce et de séparer les objets d’un plateau. La détection cherche les volumes indépendants sans confondre automatiquement les couleurs et les pièces. Vérifier la liste avant de confirmer. Si le fichier est inséparable, la saisie du nombre de pièces permet le suivi individuel. Le modèle complet reste alors sur la première fiche et les autres conservent l’aperçu.
 

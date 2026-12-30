@@ -1,6 +1,6 @@
 // Every member refers to a successful print, optionally to one of its pieces.
 // Nothing below updates a print, a stock movement or a model in the catalogue.
-export const tags={perso:"Perso",stock:"Stock",vente:"Vente",vendu:"Vendu",test:"Test",don:"Don"};
+export const tags={perso:"Perso",stock:"Stock",vente:"Vente",vendu:"Vendu",test:"Test",don:"Don",poubelle:"Poubelle"};
 export const printKey=r=>r.origin+":"+r.id;
 const refId=ref=>JSON.stringify(ref);
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v);
