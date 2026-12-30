@@ -1,4 +1,5 @@
 import { checkEntry } from "./journal.js";
+import { checkBook } from "./pieceBook.js";
 
 // .strate v1 = magic[8] + version:u32le + JSON length:u32le + SHA256(JSON)[32]
 // followed by UTF-8 JSON and the original, uncompressed files. Offsets start
@@ -90,6 +91,7 @@ function* descriptors(db) {
 
 function inspectDatabase(db) {
   checkTree(db);
+  checkBook(db.pieceBook);
   check(plain(db) && plain(db.settings) && (db.live == null || plain(db.live)));
   unique(db.models, "modèles");
   unique(db.prints, "impressions");

@@ -13,7 +13,7 @@
     "dev": "node scripts/run-framework.mjs dev",
     "prebuild": "npm run init",
     "build": "node scripts/run-framework.mjs build",
-    "test": "node --test \"app/*.test.mjs\" \"app/geometry/*.test.mjs\" \"tests/*.test.cjs\"",
+    "test": "node --test \"app/*.test.mjs\" \"app/geometry/*.test.mjs\" \"app/gallery/*.test.mjs\" \"tests/*.test.cjs\"",
     "db:generate": "drizzle-kit generate",
     "db:local": "npm run init && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --local --persist-to .wrangler/state --config .sites-runtime/local.json"
   },

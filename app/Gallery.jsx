@@ -4,6 +4,9 @@ import {ArrowLeft,ArrowRight,BookOpen,Box,Boxes,Check,ChevronDown,CirclePlay,Eye
 import {fileUrl,fmt,hash,read,storeFile} from "./data.js";
 import {galleryData,inspectPiece,printList,readPack} from "./gallery.js";
 import "./gallery.css";
+import {PieceActions,TagFilter} from "./PieceTools.jsx";
+import {articleScene} from "./gallery/articles.js";
+import {tags} from "./pieceBook.js";
 
 const sources={custom:"Fichier associé",linked:"Modèle de la collection",paths:"Reconstitution du G-code",probable:"Projet probable",project:"Projet d’origine",picture:"Aperçu seul"};
 const date=r=>[r.date.split("-").reverse().join("/"),r.time].filter(Boolean).join(" · ");
@@ -11,21 +14,30 @@ const normalize=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"
 function Tool({icon:Icon,name,children,...rest}){
   return <button type="button" aria-label={name} title={name} {...rest}><Icon size={17} strokeWidth={1.85}/>{children}</button>;
 }
-function Details({piece,engine,solo,previewPlate,associate}){
-  const {print,number,dims,mesh}=piece;
-  const {row,image,source,pieces}=print;
+function Details({piece,engine,solo,previewPlate,associate,db,book,save,notify}){
+  const {article,number,dims,mesh}=piece;
+  const {pieces,origins}=article;
+  const [chosen,pick]=useState(null);
+  const print=origins.find(o=>o.key===chosen)||piece.print;
+  const {row,image,source}=print;
   const step=i=>engine.current.focus(pieces[(number-1+i+pieces.length)%pieces.length]);
   return <div className="gal-detail">
-    <div><b title={row.title}>{row.title}</b><Tool icon={X} name="Désélectionner" onClick={()=>engine.current.choose(null)}/></div>
+    <div><b title={article.title}>{article.title}</b><Tool icon={X} name="Désélectionner" onClick={()=>engine.current.choose(null)}/></div>
+    {origins.length>1&&<select aria-label="Plateau d’origine" value={print.key} onChange={e=>pick(e.target.value)}>
+      {origins.map(o=><option key={o.key} value={o.key}>{date(o.row)} · {o.row.plate?"Plateau "+o.row.plate+" · ":""}{o.row.title}</option>)}
+    </select>}
     <small>{date(row)} · {sources[source]}{print.imported&&" · Import automatique"}</small>
     {print.error&&<small>Lecture 3D impossible</small>}
     {print.captureError&&<small>Capture du PC indisponible</small>}
+    {piece.shared&&<small>Plateau partagé · séparation dans le journal uniquement</small>}
+    {piece.components&&<small>{piece.components} éléments côte à côte · dimensions d’ensemble</small>}
     {mesh&&<strong>{dims.map(d=>fmt(d,1)).join(" × ")} mm</strong>}
     {pieces.length>1&&<div className="gal-step">
       <Tool icon={ArrowLeft} name="Pièce précédente" onClick={()=>step(-1)}/>
       Pièce {number} sur {pieces.length}
       <Tool icon={ArrowRight} name="Pièce suivante" onClick={()=>step(1)}/>
     </div>}
+    <PieceActions {...{db,save,notify,book,print}} items={[article]}/>
     <div className="gal-act">
       <Tool icon={Focus} name="Cadrer la pièce" onClick={()=>engine.current.focus(piece)}/>
       <Tool icon={Eye} name={solo?"Revenir dans la pièce":"Isoler cet objet"} aria-pressed={solo} onClick={()=>engine.current.isolate()}/>
@@ -37,11 +49,13 @@ function Details({piece,engine,solo,previewPlate,associate}){
   </div>;
 }
 
-export default function Gallery({db,save,notify,previewPlate}){
+export default function Gallery({db,save,notify,previewPlate,tag,setTag}){
   const canvas=useRef(),engine=useRef(),tip=useRef(),scale=useRef(),bundle=useRef(),one=useRef(),target=useRef();
-  const [data,setData]=useState(null),[count,progress]=useState(0),[piece,select]=useState(null),[solo,setSolo]=useState(false);
+  const [data,setData]=useState(null),[count,progress]=useState(0),[selected,select]=useState(null),[solo,setSolo]=useState(false);
   const [mode,setMode]=useState("auto"),[expand,full]=useState(false),[list,show]=useState(()=>window.innerWidth>1100);
   const [query,search]=useState(""),[pending,confirm]=useState(null),[busy,working]=useState(""),[error,fail]=useState(""),[revision,retry]=useState(0);
+  const bookState=useRef(db);bookState.current=db;
+  const raw=useRef(), sceneId=useRef(), sceneData=useRef();
   const [edited,change]=useState(false),[proposal,offer]=useState(null);
   useEffect(()=>{
     const controller=new AbortController();
@@ -52,18 +66,28 @@ export default function Gallery({db,save,notify,previewPlate}){
   // A new machine observation alone should not return the visitor to the entrance.
   const signature=JSON.stringify([db.galleryPack?.hash,printList(db).map(({row,key,image,custom,linked})=>
     [key,row.date,row.time,row.title,row.timelapse?.hash,image?.hash,custom?.hash,linked?.hash]),db.galleryFiles,db.galleryAuto]);
+  const structure=JSON.stringify([Object.entries(db.pieceBook?.plates||{}).filter(([,p])=>p.parts).map(([k,p])=>[k,p.mode,p.parts.length]),
+    db.pieceBook?.groups.map(g=>[g.id,g.refs])||[],tag,tag?db.pieceBook:null]);
   useEffect(()=>{
     const controller=new AbortController(),signal=controller.signal;
     let mounted;
+    const cacheKey=JSON.stringify([signature,revision]);
+    const old=sceneId.current;
     select(null);setData(null);progress(0);setSolo(false);fail("");setMode("auto");
-    Promise.all([import("./gallery/scene.js"),galleryData(db,n=>{if(!signal.aborted)progress(n)},signal)]).then(([module,result])=>{
+    const fresh=raw.current?.key===cacheKey;
+    Promise.all([import("./gallery/scene.js"),fresh?raw.current.data:galleryData(db,n=>{if(!signal.aborted)progress(n)},signal)]).then(([module,models])=>{
       if(signal.aborted)return;
+      raw.current={key:cacheKey,data:models};
+      const result=articleScene(bookState.current,models,tag);
+      sceneData.current=result;
       if(result.pieces.length)mounted=engine.current=module.mountGallery(canvas.current,result,{
-        select,solo:setSolo,notify,edited:change,
+        select(p){sceneId.current=p?{id:p.id,key:p.print.key}:null;select(p?.id||null)},
+        solo:setSolo,notify,edited:change,
         hover(p,x,y){
           const el=tip.current;el.hidden=!p;
           if(!p)return;
-          el.textContent=p.print.row.title+(p.print.pieces.length>1?" · "+p.number+"/"+p.print.pieces.length:"");
+          const active=sceneData.current.pieces.find(v=>v.id===p.id)||p;
+          el.textContent=active.article.title+(active.article.pieces.length>1?" · "+active.number+"/"+active.article.pieces.length:"");
           el.style.left=Math.max(8,Math.min(x+15,canvas.current.clientWidth-el.offsetWidth-8))+"px";
           el.style.top=Math.max(8,y-42)+"px";
         },
@@ -73,17 +97,28 @@ export default function Gallery({db,save,notify,previewPlate}){
         }
       });
       setData(result);
+      const next=old&&(result.pieces.find(p=>p.id===old.id)||result.pieces.find(p=>p.article.origins.some(o=>o.key===old.key)));
+      if(next)mounted.focus(next,false);
+      else sceneId.current=null;
     }).catch(()=>{if(!signal.aborted)fail("La galerie n’a pas pu être chargée.")});
     return ()=>{controller.abort();mounted?.destroy();engine.current=null};
-  },[signature,revision]);
+  },[signature,revision,structure]);
+  // Renaming and tagging leave the camera and local layout alone.
+  const labels=JSON.stringify(db.pieceBook);
   useEffect(()=>{
-    const onKey=e=>{if(e.key==="Escape"&&!e.defaultPrevented){if(pending)confirm(null);else full(false)}};
+    if(!data||!engine.current||!raw.current||tag)return;
+    const result=articleScene(db,raw.current.data);
+    sceneData.current=result;setData(result);
+  },[labels]);
+  useEffect(()=>{
+    const onKey=e=>{if(e.key==="Escape"&&!e.defaultPrevented&&!document.querySelector("dialog[open]")){if(pending)confirm(null);else full(false)}};
     document.addEventListener("keydown",onKey);
     return ()=>document.removeEventListener("keydown",onKey);
   },[pending]);
+  const piece=data?.pieces.find(p=>p.id===selected);
   const active=!!data?.pieces.length;
-  const pictures=data?.prints.filter(p=>p.source==="picture").length||0;
-  const filtered=data?.prints.filter(({row:r})=>normalize(r.title+" "+date(r)).includes(normalize(query.trim())));
+  const pictures=data?.pieces.filter(p=>!p.mesh).length||0;
+  const filtered=data?.articles.filter(a=>normalize([a.title,tags[a.tag],...a.origins.map(o=>o.row.title+" "+date(o.row))].join(" ")).includes(normalize(query.trim())));
   const associate=print=>{target.current=print;one.current.click()};
   async function fromPC(){
     if(window.innerWidth<=1000)show(false);
@@ -125,7 +160,7 @@ export default function Gallery({db,save,notify,previewPlate}){
     }catch(e){notify(e.message)}
     finally{working("")}
   }
-  const details=piece&&<Details {...{piece,engine,solo,previewPlate,associate}}/>;
+  const details=piece&&<Details key={piece.id} {...{piece,engine,solo,previewPlate,associate,db,book:data.book,save,notify}}/>;
   const pick=p=>{
     engine.current.focus(p.pieces[0]);
     if(window.innerWidth<=1000)show(false);
@@ -135,8 +170,9 @@ export default function Gallery({db,save,notify,previewPlate}){
     <input hidden ref={one} type="file" accept=".glb,.3mf,.stl" onChange={e=>load(e,false)}/>
     <div className="gal-head">
       <h1>Galerie 3D</h1>
-      {data&&<div className="gal-count">{data.prints.length} impressions <span>·</span> {data.pieces.length-pictures} objets 3D {!!pictures&&<><span>·</span> {pictures} en image</>}</div>}
+      {data&&<div className="gal-count">{tag?null:<>{data.prints.length} impressions <span>·</span> </>}{(tag||data.articles.length!==data.prints.length)&&<>{data.articles.length} pièce{data.articles.length!==1?"s":""} <span>·</span> </>}{data.pieces.length-pictures} objet{data.pieces.length-pictures!==1?"s":""} 3D {!!pictures&&<><span>·</span> {pictures} en image</>}</div>}
       <div className="gal-links">
+        <TagFilter value={tag} onChange={setTag}/>
         <a className="btn" href="#journal" aria-label="Retour au journal"><BookOpen size={16}/><span>Journal</span></a>
         <Tool className="btn" icon={PanelRight} name="Liste des impressions" aria-pressed={list} onClick={()=>show(!list)}><span>Liste</span></Tool>
         <Tool className="btn" icon={expand?Minimize2:Maximize2} name={expand?"Réduire":"Plein écran"} onClick={()=>full(!expand)}/>
@@ -144,7 +180,7 @@ export default function Gallery({db,save,notify,previewPlate}){
     </div>
     <div className="gal-stage">
       <div className="gal-view">
-        <canvas ref={canvas} tabIndex={0} aria-label="Pièce interactive. Glisse un objet pour le déplacer ou le fond pour tourner. Les flèches déplacent la sélection. R pour pivoter. Zéro pour tout voir."/>
+        <canvas ref={canvas} style={{visibility:active?"visible":"hidden"}} tabIndex={active?0:-1} aria-label="Pièce interactive. Glisse un objet pour le déplacer ou le fond pour tourner. Les flèches déplacent la sélection. R pour pivoter. Zéro pour tout voir."/>
         <div className="gal-tip" ref={tip} hidden/>
         <div className="gal-scale" ref={scale} hidden={!active}/>
         {active&&<>
@@ -168,7 +204,7 @@ export default function Gallery({db,save,notify,previewPlate}){
             <p>{pending.message}</p><button className="btn" onClick={()=>confirm(null)}>Annuler</button>
             <button className="btn primary" onClick={accept}>{pending.reset?"Ranger":"Confirmer"}</button></div>:
             error?<>{error}<button className="btn" onClick={()=>retry(revision+1)}>Réessayer</button></>:
-            !data?<><LoaderCircle className="spin"/>Installation des objets… {count||""}</>:<>Les impressions réussies apparaîtront ici.</>}
+            !data?<><LoaderCircle className="spin"/>Installation des objets… {count||""}</>:tag?<div className="gal-empty">Aucune pièce avec ce filtre.<button type="button" className="btn" onClick={()=>setTag("")}>Voir toutes les pièces</button></div>:<>Les impressions réussies apparaîtront ici.</>}
         </div>}
       </div>
       {list&&<aside className="gal-index" aria-label="Liste des impressions">
@@ -176,11 +212,11 @@ export default function Gallery({db,save,notify,previewPlate}){
           <Tool icon={X} name="Fermer la liste" onClick={()=>show(false)}/></div>
         {details}
         <div className="gal-results">
-          {filtered?.map(p=><button key={p.key} aria-pressed={piece?.print===p} onClick={()=>pick(p)} title={p.row.title}>
+          {filtered?.map(p=><button key={p.id} aria-pressed={piece?.article.id===p.id} onClick={()=>pick(p)} title={p.title}>
             {p.image?<img src={fileUrl(p.image)} loading="lazy" alt=""/>:<Box size={22}/>}
-            <span><b>{p.row.title}</b><small>{date(p.row)} · {p.source==="picture"?"Image":p.pieces.length+" en 3D"}</small></span>
+            <span><b>{p.title}</b><small>{date(p.row)} · {p.group?p.members.length+" éléments":!p.pieces[0].mesh?"Image":p.pieces.length+" en 3D"}{p.tag&&" · "+tags[p.tag]}</small></span>
           </button>)}
-          {filtered?.length===0&&<small>Aucune impression</small>}
+          {filtered?.length===0&&<small>Aucune pièce</small>}
         </div>
       </aside>}
     </div>
@@ -196,6 +232,7 @@ export default function Gallery({db,save,notify,previewPlate}){
     </div>
     {data?.warning&&<div role="alert">{data.warning} <button onClick={()=>retry(revision+1)}>Réessayer</button></div>}
     <details className="gal-info"><summary><ChevronDown size={16}/>Échelle et modèles</summary>
+      <p>Choisis Organiser pour séparer les éléments d’un plateau, les nommer ou rassembler plusieurs impressions. Les groupes se déplacent ensemble. Leurs éléments sont présentés côte à côte, sans simuler l’assemblage. Les tags sont partagés avec le Journal.</p>
       <p>Les objets partagent la même échelle en millimètres. Les modèles optimisés peuvent simplifier des détails et les couleurs du projet peuvent différer du filament utilisé. Les reconstitutions et les correspondances probables sont signalées à la sélection.</p>
       <p>Le relais du PC ajoute les impressions réussies dès qu’il retrouve le plateau. Il utilise le projet d’origine ou reconstitue la forme à partir du tranchage. Sans modèle disponible, une vignette sans échelle représente l’impression. Sélectionne-la pour associer un fichier STL, GLB ou 3MF d’un seul plateau. Les déplacements restent sur cet appareil et ne changent ni le projet ni le stock.</p>
     </details>

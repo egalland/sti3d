@@ -1,11 +1,14 @@
 "use client";
-import React, { useMemo, useState } from "react";
-import { Box, ChartNoAxesColumn, Check, ChevronDown, ChevronUp, ChevronsUpDown, CirclePlay, Download, Ellipsis, Filter, Image as ImageIcon, Import, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {readArchiveRows} from "./gallery.js";
+import { Box, ChartNoAxesColumn, Check, ChevronDown, ChevronUp, ChevronsUpDown, CirclePlay, Download, Ellipsis, Filter, Image as ImageIcon, Import, Package, Pencil, Plus, Printer, RefreshCw, Search, Settings2, Trash2, X } from "lucide-react";
 import { unit, fileUrl, storeFile, baseName } from "./data.js";
 import { parisDate } from "./metrics.js";
 import { debits, amendJobStock } from "./journalStock.js";
 import { priceJournalRows } from "./stockPrices.js";
 import { columns, initialSort, nextSort, sortJournal } from "./journalSort.js";
+import { makeBook, printKey } from "./pieceBook.js";
+import { PieceActions, TagFilter } from "./PieceTools.jsx";
 import { attempts, clock, csvHeader, figure, isDone, journalEditEntry, journalSlots, labels, mergeRows, origins, parseCSV, plannedGrams, platePNG, summary } from "./journal.js";
 import "./journal.css";
 import {reconcile} from "./reconcile.js";
@@ -99,12 +102,13 @@ export function PlatePreview({row,image,video=false}){
   </div>
 }
 
-function Attempt({ row, db, editJournal, record, openModel, previewPlate, showQty }) {
+function Attempt({ row, db, editJournal, record, openModel, previewPlate, showQty, book, save, notify }) {
   const r = figure(row, db.settings);
   const model = db.models.find(m => m.id === r.modelId);
   const version = model?.versions.find(v=>v.id===(r.versionId||model.main));
   const image = r.preview || version?.cover || model?.cover || model?.photos?.[0];
   const done = isDone(r);
+  const items = done && r.status === "success" ? book.forPrint(printKey(row)) : [];
   const status = r.pending ? "À vérifier" : labels[r.status];
   const edit = () => r.origin === "catalog" ? record(r.modelId, r.versionId, r.id) : editJournal(row);
   return <div role="row" className="jr-row">
@@ -114,6 +118,7 @@ function Attempt({ row, db, editJournal, record, openModel, previewPlate, showQt
         <img src={fileUrl(image)} loading="lazy" alt="" width="76" height="76"/></button>}
       <div className="jr-caption">
       <button onClick={edit}>{r.title}</button>
+      {items.length > 0 && <PieceActions db={db} save={save} notify={notify} book={book} items={items}/>}
       {r.timelapse&&<button className="jr-link jr-watch" aria-label={"Voir le timelapse de "+r.title} onClick={()=>previewPlate(r,image,true)}>
         <CirclePlay size={16} aria-hidden="true"/>Timelapse{clipLength(r.timelapse)}</button>}
       <small>{r.id.startsWith("bambu:")||r.bambuHistory?"Historique Bambu":origins[r.origin]} · {r.machine ? "Repère " + r.machine : "Machine non précisée"} · Plateau {r.plate || "—"}</small>
@@ -166,36 +171,118 @@ export function JournalSyncPanel({page,children}) {
   </div>;
 }
 
-function SortHeaders({headings,sort,change}) {
+const pieceColumns = [["date","Date"],["title","Pièce"],["tag","Tag"]];
+const byName = new Intl.Collator("fr", {numeric:true, sensitivity:"base"});
+const followingSort = (sort,key) => key === "tag" && sort.key !== key
+  ? {key,direction:"ascending"} : nextSort(sort,key);
+const tagged = (item,tag) => !tag || (tag === "none" ? !item.tag : item.tag === tag);
+
+function piecesForDisplay(items,tag,query,order) {
+  const search = normalize(query.trim());
+  const visible = items.filter(item => tagged(item,tag) && (!search ||
+    normalize(item.title).includes(search) || item.members.some(({row,index}) =>
+      normalize([row.title,row.material,row.machine,row.plate && "plateau "+row.plate,
+        index != null && "pièce "+(index+1)].filter(Boolean).join(" ")).includes(search))));
+  const sign = order.direction === "ascending" ? 1 : -1;
+  const compare = (a,b,dir) => !a || !b ? Number(!a)-Number(!b) : dir * byName.compare(a,b);
+  return visible.sort((a,b) => {
+    const dates = order.key === "date" ? sign : -1;
+    return (order.key !== "date" && compare(a[order.key],b[order.key],sign)) ||
+      compare(a.row.undated ? null : a.row.date,b.row.undated ? null : b.row.date,dates) ||
+      compare(a.row.time,b.row.time,dates) || byName.compare(a.title,b.title);
+  });
+}
+
+function PieceSources({item}) {
+  // Un assemblage peut réunir plusieurs objets d'un même plateau.
+  const prints = new Map();
+  for (const {row,index} of item.members) {
+    const key = printKey(row);
+    if (!prints.has(key)) prints.set(key,{row,numbers:[]});
+    if (index != null) prints.get(key).numbers.push(index+1);
+  }
+  const describe = ({row,numbers}) => [
+    (prints.size > 1 || item.title !== row.title) && row.title,
+    row.origin==="archive"?"Archive hors journal":row.plate && "Plateau "+row.plate,
+    numbers.length > 0 && (numbers.length > 1 ? "Pièces " : "Pièce ")+numbers.sort((a,b)=>a-b).join(", "),
+    prints.size > 1 && !row.undated && date(row.date)
+  ].filter(Boolean).join(" · ") || "Plateau entier";
+  if (prints.size === 1) return <small>{describe(prints.values().next().value)}</small>;
+  return <details className="jr-sources">
+    <summary>{prints.size} impressions</summary>
+    <ul>{[...prints].map(([key,source]) => <li key={key}>{describe(source)}</li>)}</ul>
+  </details>;
+}
+
+function PieceRow({item,db,book,save,notify,previewPlate}) {
+  const {row,image} = item;
+  return <div role="row" className="jr-row">
+    <div role="cell" className="jr-date">
+      <b>{row.undated ? "Date inconnue" : date(row.date)}</b>
+      {!row.undated && row.time && <small>{row.time}</small>}
+    </div>
+    <div role="cell" className="jr-object">
+      {image ? <button type="button" className="jr-thumb" aria-label={"Agrandir l’aperçu de "+item.title}
+        onClick={()=>previewPlate(row,image)}>
+        <img src={fileUrl(image)} loading="lazy" alt="" width="76" height="76"/>
+      </button> : <span className="jr-thumb" aria-hidden="true"><Package size={23}/></span>}
+      <div className="jr-caption">
+        <strong>{item.title}</strong>
+        <PieceSources item={item}/>
+      </div>
+    </div>
+    <div role="cell" className="jr-piece-actions">
+      <PieceActions db={db} save={save} notify={notify} book={book} items={[item]}/>
+    </div>
+  </div>;
+}
+
+function SortHeaders({headings,sort,change,pieces}) {
   return <div role="row" className="jr-row jr-header">
     {headings.map(([key,label]) => {
       const active = sort.key === key;
       const Icon = !active ? ChevronsUpDown : sort.direction === "ascending" ? ChevronUp : ChevronDown;
       return <div key={key} role="columnheader" aria-sort={active ? sort.direction : undefined}>
         <button type="button" onClick={()=>change(key)}
-          title={"Trier par " + label.toLowerCase() + (nextSort(sort,key).direction === "ascending" ? " · ordre croissant" : " · ordre décroissant")}>
+          title={"Trier par " + label.toLowerCase() + (followingSort(sort,key).direction === "ascending" ? " · ordre croissant" : " · ordre décroissant")}>
           {label}<Icon size={16} aria-hidden="true"/>
         </button>
       </div>;
     })}
-    <div role="columnheader"><span className="jr-hidden">Modifier</span></div>
+    {!pieces && <div role="columnheader"><span className="jr-hidden">Modifier</span></div>}
   </div>;
 }
 
-export default function Journal({ db, importJournal, editJournal, settings, record, openModel, previewPlate }) {
+export default function Journal({ db, save, notify, tag, setTag, importJournal, editJournal, settings, record, openModel, previewPlate }) {
+  const [pieces,setPieces] = useState(false);
+  const [archives,remember] = useState(null);
+  const archiveId=db.galleryPack?.hash;
+  useEffect(()=>{
+    if(!pieces||!archiveId||archives?.id===archiveId)return;
+    let live=true;
+    readArchiveRows(db).then(rows=>{if(live)remember({id:archiveId,rows})})
+      .catch(()=>{if(live)notify("Les pièces hors journal de l’archive sont indisponibles.")});
+    return ()=>{live=false};
+  },[pieces,archiveId]);
+  const [pieceQuery,setPieceQuery] = useState("");
+  const [pieceSort,setPieceSort] = useState(initialSort);
   const [filter, set] = useState(fields);
   const [sort,setSort] = useState(initialSort);
   const [panel,setPanel] = useState("");
   const [limit, setLimit] = useState(50);
   const all = useMemo(() => priceJournalRows(db,attempts(db)), [db]);
+  const book = useMemo(()=>makeBook(db,archives&&archives.id===archiveId?
+    all.concat(archives.rows.filter(a=>!all.some(r=>r.timelapse?.hash===a.id||r.date===a.date&&r.time===a.time))):all),[db,all,archives,archiveId]);
+  const switchView = next => {setPieces(next); setPanel(""); setLimit(50)};
   const showQty = all.some(r=>r.qty != null);
-  const headings = columns.filter(([key])=>key !== "qty" || showQty);
-  const order = sort.key === "qty" && !showQty ? initialSort : sort;
-  const change = key => {setSort(nextSort(order,key)); setLimit(50)};
+  const headings = pieces ? pieceColumns : columns.filter(([key])=>key !== "qty" || showQty);
+  const order = pieces ? pieceSort : sort.key === "qty" && !showQty ? initialSort : sort;
+  const change = key => {(pieces ? setPieceSort : setSort)(followingSort(order,key)); setLimit(50)};
   const toggle = key => setPanel(panel === key ? "" : key);
   const machines = [...new Set(all.map(j => j.machine).filter(Boolean))].sort();
   const search = normalize(filter.query.trim());
-  const filtered = all.filter(r =>
+  const filtered = pieces ? [] : all.filter(r =>
+    (!tag || book.forPrint(printKey(r)).some(item=>tagged(item,tag))) &&
     (!filter.movies || r.timelapse) &&
     (!filter.status || (filter.status === "missing" ? r.g == null && r.estimatedG == null :
       filter.status === "review" ? r.stockStatus==="review" && r.status==="success" :
@@ -205,7 +292,7 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
     (!filter.origin || filter.origin === r.origin) &&
     (!(filter.from||filter.to)||!r.undated) && (!filter.from || r.date >= filter.from) && (!filter.to || r.date <= filter.to) &&
     (!search || normalize([r.title, r.machine, r.plate, r.note, r.material, ...(r.studioParts||[]).map(p=>slot(p[2])), origins[r.origin]].join(" ")).includes(search)));
-  const rows = sortJournal(filtered,order,db.settings);
+  const rows = pieces ? piecesForDisplay(book.items,tag,pieceQuery,order) : sortJournal(filtered,order,db.settings);
   const input = k => ({ value: filter[k], onChange: e => { set({ ...filter, [k]: e.target.value }); setLimit(50); } });
   const activeFilters = [filter.from,filter.to,filter.machine,filter.origin,filter.status].filter(Boolean).length;
   const clips = all.filter(r=>r.timelapse).length;
@@ -215,13 +302,17 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
   const DirectionIcon = order.direction === "ascending" ? ChevronUp : ChevronDown;
   return <div className="jr">
     <div className="jr-bar">
-      <div className="jr-name"><h1>Journal</h1><span role="status">{count(rows.length)}</span></div>
+      <div className="jr-name"><h1>Journal</h1><span role="status">{pieces ? quantity(rows.length,"pièce") : count(rows.length)}</span></div>
+      <div className="jr-view" role="group" aria-label="Vue du journal">
+        <button type="button" aria-pressed={!pieces} onClick={()=>switchView(false)}><Printer size={16} aria-hidden="true"/>Impressions</button>
+        <button type="button" aria-pressed={pieces} onClick={()=>switchView(true)}><Package size={16} aria-hidden="true"/>Pièces</button>
+      </div>
       <a className="btn jr-tool" href="#galerie" aria-label="Galerie 3D" title="Galerie 3D"><Box size={17}/><span>Galerie 3D</span></a>
       <button className="btn jr-tool" type="button" aria-label={syncTitle} title={syncTitle} popoverTarget="jr-sync-panel" aria-haspopup="dialog">
         <RefreshCw size={16}/><span>Synchro</span>{(attention || db.bambuRequest) && <b aria-hidden="true">{attention ? "!" : "…"}</b>}
       </button>
-      <button type="button" className="btn jr-tool" aria-controls="jr-summary" aria-expanded={panel==="summary"}
-        onClick={()=>toggle("summary")} aria-label="Bilan" title="Bilan"><ChartNoAxesColumn size={17}/><span>Bilan</span></button>
+      {!pieces && <button type="button" className="btn jr-tool" aria-controls="jr-summary" aria-expanded={panel==="summary"}
+        onClick={()=>toggle("summary")} aria-label="Bilan" title="Bilan"><ChartNoAxesColumn size={17}/><span>Bilan</span></button>}
       <button type="button" className="btn jr-tool" aria-controls="jr-options" aria-expanded={panel==="options"}
         onClick={()=>toggle("options")} aria-label="Autres actions" title="Import, stock et tarifs"><Ellipsis size={18}/></button>
       <button type="button" className="btn primary jr-add" aria-label="Ajouter une tâche" title="Ajouter une tâche" onClick={() => editJournal()}><Plus size={17}/><span>Tâche</span></button>
@@ -231,12 +322,17 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
       <button type="button" className="btn" onClick={() => record()}><Plus size={17}/>Avec stock</button>
       <button type="button" className="btn" onClick={settings}><Settings2 size={17}/>Tarifs et consommation</button>
     </div>
-    <div className="jr-tools">
-      <label className="jr-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Rechercher une tâche" placeholder="Titre, plateau, matière…" {...input("query")}/></label>
-      <button type="button" className="btn" onClick={()=>toggle("filters")} aria-expanded={panel==="filters"} aria-controls="jr-filters">
+    <div className="jr-tools" data-pieces={pieces}>
+      <label className="jr-search"><Search size={17} aria-hidden="true"/>
+        {pieces ? <input type="search" aria-label="Rechercher une pièce" placeholder="Pièce, impression, plateau…"
+          value={pieceQuery} onChange={e=>{setPieceQuery(e.target.value); setLimit(50)}}/> :
+          <input type="search" aria-label="Rechercher une tâche" placeholder="Titre, plateau, matière…" {...input("query")}/>}
+      </label>
+      <div className="jr-tag-filter"><TagFilter value={tag} onChange={value=>{setTag(value);setLimit(50)}}/></div>
+      {!pieces && <button type="button" className="btn" onClick={()=>toggle("filters")} aria-expanded={panel==="filters"} aria-controls="jr-filters">
         <Filter size={16}/>Filtres{activeFilters > 0 && " ("+activeFilters+")"}
-      </button>
-      {clips > 0 && <button type="button" className="btn jr-clips" aria-label={"Timelapses ("+clips+")"} title="Afficher les tâches avec timelapse" aria-pressed={filter.movies}
+      </button>}
+      {!pieces && clips > 0 && <button type="button" className="btn jr-clips" aria-label={"Timelapses ("+clips+")"} title="Afficher les tâches avec timelapse" aria-pressed={filter.movies}
         onClick={()=>{set({...filter,movies:!filter.movies});setLimit(50)}}><CirclePlay size={17}/><span>Timelapses ({clips})</span></button>}
       <div className="jr-mobile-sort">
         <select value={order.key} aria-label="Trier par" onChange={event=>change(event.target.value)}>
@@ -245,13 +341,13 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
         <button type="button" className="icon" aria-label={"Ordre "+direction+" · inverser le tri"} title="Inverser le tri" onClick={()=>change(order.key)}><DirectionIcon size={18}/></button>
       </div>
     </div>
-    <div id="jr-filters" hidden={panel!=="filters"} className="jr-filters">
+    {!pieces && <><div id="jr-filters" hidden={panel!=="filters"} className="jr-filters">
       <label>Statut ou poids<select {...input("status")}><option value="">Tous</option>{Object.entries(labels).map(([v,s]) => <option key={v} value={v}>{s}</option>)}<option value="missing">Poids inconnu</option><option value="uncertain">À confirmer</option><option value="review">Stock à vérifier</option></select></label>
       <label>Du<input type="date" {...input("from")}/></label>
       <label>Au<input type="date" {...input("to")}/></label>
       <label>Repère<select {...input("machine")}><option value="">Tous</option>{machines.map(s => <option key={s}>{s}</option>)}</select></label>
       <label>Origine<select {...input("origin")}><option value="">Toutes</option>{Object.entries(origins).map(([v,s]) => <option key={v} value={v}>{s}</option>)}</select></label>
-      <button type="button" className="jr-link" onClick={() => {set(fields);setSort(initialSort);setLimit(50)}}>Réinitialiser</button>
+      <button type="button" className="jr-link" onClick={() => {set(fields);setTag("");setSort(initialSort);setLimit(50)}}>Réinitialiser</button>
     </div>
     {filter.from && filter.to && filter.from > filter.to && <p role="alert">La fin de période précède le début.</p>}
     <div id="jr-summary" className="jr-summary" hidden={panel!=="summary"}>
@@ -259,14 +355,19 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
         <p>{rows.filter(j => j.status === "printing" && !j.pending).length} en cours · {rows.length - rows.filter(isDone).length} hors bilan</p>
         <Totals rows={filtered} settings={db.settings}/>
       </>}
+    </div></>}
+    <div className={pieces ? "jr-table jr-items" : "jr-table"} role="table" aria-label={pieces ? "Pièces" : "Impressions"} data-qty={!pieces && showQty}>
+      <SortHeaders headings={headings} sort={order} change={change} pieces={pieces}/>
+      {rows.slice(0,limit).map(r => pieces ?
+        <PieceRow key={r.id} item={r} db={db} book={book} save={save} notify={notify} previewPlate={previewPlate}/> :
+        <Attempt key={r.origin + r.id} row={r} db={db} editJournal={editJournal} record={record} openModel={openModel} previewPlate={previewPlate}
+          showQty={showQty} book={book} save={save} notify={notify}/>)}
     </div>
-    <div className="jr-table" role="table" aria-label="Impressions" data-qty={showQty}>
-      <SortHeaders headings={headings} sort={order} change={change}/>
-      {rows.slice(0,limit).map(r => <Attempt key={r.origin + r.id} row={r} db={db} editJournal={editJournal} record={record} openModel={openModel} previewPlate={previewPlate} showQty={showQty}/>)}
-    </div>
-    {!rows.length && <p className="jr-empty">{all.length ? "Aucune tâche pour ces filtres." : "Ajoute une tâche ou importe ton historique CSV."}</p>}
+    {!rows.length && <p className="jr-empty">{pieces ?
+      (book.items.length ? "Aucune pièce pour ces filtres." : "Les pièces des impressions réussies apparaîtront ici.") :
+      (all.length ? "Aucune tâche pour ces filtres." : "Ajoute une tâche ou importe ton historique CSV.")}</p>}
     {rows.length > limit && <button className="btn" onClick={() => setLimit(limit + 50)}>Afficher la suite</button>}
-    <p className="jr-note">Les repères sont les libellés des machines dans les relevés. Les tarifs des impressions avec stock sont conservés. Le suivi local se règle dans <a href="#printer">Imprimante</a>. L’extension MakerWorld complète le journal avec les tâches de la X2D associée.</p>
+    {!pieces && <p className="jr-note">Les repères sont les libellés des machines dans les relevés. Les tarifs des impressions avec stock sont conservés. Le suivi local se règle dans <a href="#printer">Imprimante</a>. L’extension MakerWorld complète le journal avec les tâches de la X2D associée.</p>}
   </div>;
 }
 

@@ -76,11 +76,18 @@ export function printList(db,items=new Map()) {
   return rows.sort((a,b)=>stamp(b.row).localeCompare(stamp(a.row)));
 }
 
-export async function galleryData(db,progress,signal){
+// Historical models with no original job belong only to the pieces view.
+export async function readArchiveRows(db){
+  const archive=await readPack(await read(db.galleryPack));
+  return printList(db,archive.items).filter(p=>p.key.startsWith("archive:"))
+    .map(p=>({...p.row,origin:"archive",id:p.key.slice(8)}));
+}
+
+export async function galleryData(db,progress,signal,onlyKey){
   let pack,warning;
   if(db.galleryPack)try{pack=await readPack(await read(db.galleryPack))}
   catch{warning="Archive indisponible. Les aperçus restent accessibles."}
-  const prints=printList(db,pack?.items), pieces=[];
+  const prints=printList(db,pack?.items).filter(p=>!onlyKey||p.key===onlyKey), pieces=[];
   let triangles=0;
   for(const print of prints){
     signal.throwIfAborted();

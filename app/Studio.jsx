@@ -64,6 +64,7 @@ export default function Studio(){
   const [doc,setDoc]=useState(null), [busy,setBusy]=useState(false),[error,setError]=useState(''),[offline,setOffline]=useState(false)
   const [page,setPage]=useState('collection'), [modal,setModal]=useState(null),[dark,setDark]=useState(false)
   const [navOpen,openNav]=useState(false)
+  const [pieceTag,setPieceTag]=useState('')
   useEffect(()=>{
     if(!navOpen)return
     const close=e=>{if(e.key==='Escape'||e.type==='pointerdown'&&!e.target.closest('.studio-nav'))openNav(false)}
@@ -198,8 +199,8 @@ export default function Studio(){
       <MakerBridge {...{db,save,notify,saving,dialog,modal,detected}}/>
       {page==='collection'&&<Collection {...ctx} installed={installed} ui={ui} setUI={setUI}/>}
       {page==='file'&&<Atelier {...ctx} feed={feed} inventory={currentInventory} planning={planning} consume={()=>plan(null)}/>}
-      {page==='journal'&&<Journal {...ctx} settings={settings}/>}
-      {page==='galerie'&&<Gallery {...ctx}/>}
+      {page==='journal'&&<Journal {...ctx} tag={pieceTag} setTag={setPieceTag} settings={settings}/>}
+      {page==='galerie'&&<Gallery {...ctx} tag={pieceTag} setTag={setPieceTag}/>}
       {page==='stats'&&<Stats db={db} openModel={openModel} onRecord={()=>record()} onSettings={settings}/>}
       {page==='stock'&&<Stock {...ctx} inventory={currentInventory||db.live} feed={feed} dark={dark}/>}
       {page==='profit'&&<Profit {...ctx}/>}
