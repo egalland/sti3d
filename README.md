@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v29** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v30** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -16,6 +16,7 @@ L’onglet **Fournitures** s’ouvre sur le **Stock virtuel**. Le catalogue priv
 - Le montant mis en avant compare les prix par unité, hors port. Survoler le symbole des lots, lui donner le focus ou le toucher pour consulter les quantités. Ouvrir la fiche pour voir tous les vendeurs, les prix par lot, les paliers, les dates et l’historique disponible. Une offre écartée pour indisponibilité reste visible.
 - **Besoins du plan** (`?vue=plan#supplies`) regroupe les besoins et déduit les réserves. Les tarifs saisis et les quantités en stock restent indépendants des relevés. **Paniers livrés** conserve le comparatif de l’atelier et ses frais de port. Les articles de présentation des coffrets relèvent du plan des séries.
 - **À produire en série → Coffrets 3D** (`?serie=coffrets#series`) montre les objets debout, le coffret garni et le volume de chaque modèle. Les vues interactives utilisent les STL et les projets 3MF du catalogue privé. Le téléchargement ne commande aucune impression.
+- Dans la vue **Coffret**, le gabarit A4 suit le format de boîte choisi. Les contours correspondent aux objets en position de transport. Imprimer à 100 % et contrôler le trait de référence avant de tester le calage et la fermeture. Dans **Plateaux 3D**, le plateau d’essai regroupe les modèles de plusieurs coffrets pour les tester en un lancement. Il reste indépendant des quantités enregistrées et du stock. Ces options apparaissent quand le catalogue privé fournit les fichiers correspondants.
 - Choisir le format de présentation commun aux coffrets, puis les palettes prêtes ou les pots à remplir. Les coûts distinguent la boîte de présentation, le ruban, la frisure, la caisse extérieure, les protections et l’envoi au client. Le port fournisseur par défaut inclut la part de livraison du lot de boîtes. Un montant manuel remplace ce total. Vérifier les cotes intérieures, le calage, l’adhérence de la peinture et le poids du colis sur un prototype.
 - Les fêtes ont des dates limites indépendantes. Les anciens kits restent accessibles dans **Essais à plat**. Aucune vente n’est déduite d’une image ou d’une vidéo. Sans comparable admissible, un objectif manuel est nécessaire.
 

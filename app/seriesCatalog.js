@@ -108,6 +108,14 @@ export function catalogAssets(catalog){
           check(key(x.key)&&text(x.name,48)&&list(x.mm,3,3)&&x.mm.every(n=>money(n,250)&&n>0))
           record(x.file,x.key,'stl')
         }
+        if(p.fitting!==undefined){
+          check(object(p.fitting)&&Object.keys(p.fitting).length>0)
+          for(const [format,guide] of Object.entries(p.fitting)){
+            check(['gift','compact'].includes(format)&&catalog.offers[format]&&object(guide)&&
+              money(guide.height,250)&&guide.height>0)
+            record(guide.file,p.key+'-calage-'+(format==='compact'?'rectangle':'carre')+'-a4','pdf')
+          }
+        }
         record(p.packed,p.key+'-coffret','webp')
         if(catalog.offers.compact)record(p.compact,p.key+'-rectangle','webp')
       }else check(p.pc<=season.forms.length)
@@ -133,6 +141,13 @@ export function catalogAssets(catalog){
     tray(m,m.key)
     if(m.img)record(m.img,m.key,'webp')
     ids.add(m.key)
+  }
+  if(catalog.giftTrial!==undefined){
+    const t=catalog.giftTrial
+    check(object(t)&&list(t.products,8,2)&&new Set(t.products).size===t.products.length)
+    const boxes=t.products.map(id=>catalog.products.find(p=>p.kit==='gift'&&p.key===id))
+    check(boxes.every(Boolean)&&boxes.reduce((n,p)=>n+p.pc,0)<=64&&!files.has(t.file))
+    tray(t,'essai-coffrets')
   }
   if(catalog.gauge)record(catalog.gauge,'calibre-switch','stl')
   for(const k of pricedKeys(catalog)){

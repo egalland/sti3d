@@ -475,6 +475,7 @@ function GiftView({row,plan,catalog,setKit}){
   const single=useMemo(()=>form?{file:form.file,parts:p.one.parts}:null,[form,p.one.parts])
   const {crinkle,ribbon,mode,boxMode}=plan.kit
   const compact=boxMode==='compact',port=freight(catalog,plan.kit)
+  const guide=p.fitting?.[compact?'compact':'gift']
   const sets=[['packed','Coffret'],['models','Objets debout'],['rotate','Tourner en 3D']]
   const wrapping=one.supply.filter(t=>['filler','ribbon','gift','compact','outer'].includes(t.key)).reduce((acc,t)=>acc+t.cost,plan.kit.protection)
   return <section className="sg" aria-label="Présentation du coffret">
@@ -484,6 +485,10 @@ function GiftView({row,plan,catalog,setKit}){
       {view==='rotate'||form?<TrayView figure key={view} tray={single||p.one}/>:
         <img key={view} alt={p.name+(view==='models'?' · objets debout avant peinture':' · simulation avec fenêtre, ruban et calage')}
           src={asset(view==='packed'?(compact?p.compact:p.packed):p.img)}/>}
+      {view==='packed'&&guide&&<div className="sg-guide">
+        <DownloadFile file={guide.file}>Gabarit {compact?'rectangle':'carré'} · PDF A4</DownloadFile>
+        <small>Imprimer à 100 %. Prévoir {fmt(guide.height,1)} mm de hauteur avec le calage simulé. Mesurer l’intérieur de la boîte.</small>
+      </div>}
       {form&&<div className="sr-between"><b>{form.name} · {form.mm.map(n=>fmt(n,1)).join(' × ')} mm</b>
         <DownloadFile file={form.file}>Télécharger le STL</DownloadFile></div>}
     </div>
@@ -524,17 +529,25 @@ function Downloads({row,catalog}){
   const [preview,view]=useState('')
   const variants=[{label:'Unité',tray:p.one},{label:'Plateau × '+p.qty,tray:p.lot}]
   if(chosen?.partial)variants.push({label:'Plateau × '+chosen.remainder,tray:chosen.partial})
+  const trial=p.kit==='gift'&&catalog.giftTrial
+  const boxes=trial?trial.products.map(key=>catalog.products.find(x=>x.key===key)):[]
+  const pieces=boxes.reduce((n,x)=>n+x.pc,0)
+  if(trial)variants.push({label:'Essai · '+qty(pieces,'objet'),tray:trial})
   const active=variants.find(x=>x.tray.file===preview)
   return <section className="sr-panel sr-files"><div className="sr-between"><h3>Fichiers X2D</h3><Tag>{p.validated?'Essai validé':'Prototype à tester'}</Tag></div>
     <div className="sr-chips">
       {variants.map(({label,tray})=><button key={tray.file} aria-pressed={preview===tray.file} onClick={()=>view(preview===tray.file?'':tray.file)}><Box size={16}/>{label} en 3D</button>)}
     </div>
     {active&&<TrayView key={active.tray.file} tray={active.tray} relief={!!p.kit&&!p.forms} figure={!!p.forms}/>}
-    <p>{p.dims} · {p.how}</p>
+    <p>{trial&&active?.tray===trial?'Plateau d’essai · '+qty(pieces,'objet')+' indépendants en PLA':p.dims} · {p.how}</p>
     <div className="sr-links"><DownloadFile file={p.one.file}>1 {p.unit} · 3MF</DownloadFile>
       <DownloadFile file={p.lot.file}>Plateau × {p.qty} · 3MF</DownloadFile>
       {chosen?.partial&&<DownloadFile file={chosen.partial.file}>Plateau × {chosen.remainder} · 3MF</DownloadFile>}
       {p.switch>0&&catalog.gauge&&<DownloadFile file={catalog.gauge}>Calibre MX · STL</DownloadFile>}</div>
+    {trial&&<div className="sr-charge sg-test"><Boxes size={20}/><div>
+      <DownloadFile file={trial.file}>Essai des {pieces} objets · 3MF</DownloadFile>
+      <small>{boxes.map(x=>x.name).join(' + ')} sur un plateau. {weight(trial.grams)} · {duration(trial.seconds)}. Essai séparé du plan de production.</small>
+    </div></div>}
     {p.kit&&<Disclosure title="Formes individuelles" extra="STL">
       <div className="sr-links">{(p.forms||catalog.easter.forms.slice(0,p.pc)).map(x=><DownloadFile key={x.key} file={x.file}>{x.name} · STL</DownloadFile>)}</div>
     </Disclosure>}
