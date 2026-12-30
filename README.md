@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v26** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v27** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -34,6 +34,19 @@ Le filtre **Pâques** est disponible lorsque le catalogue privé définit cette 
 - La boîte et la protection remplacent le forfait d’emballage sur ces kits. Le port suit le poids du colis fermé pour les modes à domicile et en point de retrait. La saisie directe du montant le fixe jusqu’à la prochaine sélection. Les plateaux mixtes et l’essai en petits lots sont des simulations indépendantes du plan.
 - Le patron A4, les STL, les tranchages 3MF et leurs aperçus restent réservés au propriétaire. Vérifier les prototypes, l’adhérence, le conditionnement, le poids et les obligations de sécurité avant toute commercialisation. Le calcul ne vaut pas validation physique ou réglementaire.
 - Les repérages volontaires depuis les enregistrements et les comptes découverts via les mentions J’aime restent dans le catalogue privé. Le site ne se connecte pas à Instagram et ne charge aucun lecteur automatiquement.
+
+## Fournitures et liste d’achats
+
+L’onglet **Fournitures** (`#supplies`) rassemble les prix du catalogue privé, les liens des fournisseurs et les réserves. Les réglages sont partagés avec **À produire en série**. Le modèle ou le plateau choisi pour une simulation dans cet onglet ne modifie pas les quantités du plan.
+
+1. Filtrer par famille ou rechercher un nom, une marque ou un fournisseur. Ouvrir une ligne pour comparer les offres et ajuster le prix, le conditionnement ou une dose. Une offre moins chère est signalée selon les lots entiers nécessaires, avant port et minimums de commande. Les références peuvent différer par leur taille ou leur compatibilité.
+2. Saisir les réserves disponibles. Par défaut, le calcul suppose une réserve nulle. Pour les six couleurs d’un lot de peinture, indiquer le volume du flacon le moins rempli. Le tarif au litre tient compte des six teintes. Le mode de peinture choisit entre palette prête et bidons avec godets.
+3. Vérifier la quantité de colle, de ruban ou de pastilles par article. Une dose nulle désactive le besoin. Un forfait personnalisé déjà enregistré reste prioritaire tant que le prix du lot n’a pas été choisi pour ce modèle.
+4. Activer **Prévoir** pour l’outillage à inclure dans les achats. La réserve est déduite des outils souhaités. Les outils restent séparés de la marge unitaire.
+5. Ouvrir **Liste d’achats** pour voir les montants par fournisseur et télécharger le récapitulatif texte. Le calcul regroupe les besoins avant de déduire la réserve et d’arrondir au nombre de lots supérieur. La part utilisée mesure le coût au prorata, y compris les boîtes des kits. Le budget d’achat exclut filament, forfaits et frais de livraison.
+6. Cliquer sur **Enregistrer** pour conserver les prix, les quantités en réserve et les choix du plan sur le compte propriétaire. Aucune commande, impression ou sortie de stock n’est effectuée.
+
+Les anciens catalogues peuvent omettre l’outillage et les consommables de fixation. Les tarifs et liens réels, les stocks et les préférences sont conservés dans le stockage privé du site.
 
 ## Choisir une idée dans la veille Etsy
 

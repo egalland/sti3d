@@ -2,13 +2,14 @@ import {availableStock} from './market.js'
 import {filamentPlan} from './filamentPlan.js'
 import {fallbackCosts,readCosts} from './profit.js'
 import {forecast} from './seriesDemand.js'
-import {kitOptions,kitParts,kitNeed,requirement,supplyKeys,parcelOptions,supplyPreset} from './seriesKits.js'
+import {kitOptions,kitParts,kitNeed,requirement,supplyKeys,parcelOptions,supplyPreset,optionalParts} from './seriesKits.js'
 
 const sum=(values,fn)=>values.reduce((n,value)=>n+fn(value),0)
 const mass=g=>Math.round(g*1e6)/1e6
 const ceiling=n=>Math.ceil(n*100-1e-8)/100
 export const maxUnits=999
 export const parts=['switch','ring']
+export const pricedKeys=catalog=>[...parts,...(catalog.easter?kitParts:[]),...optionalParts.filter(k=>Object.hasOwn(catalog.offers,k))]
 
 export function scenarios(catalog,db,prefs={}){
   const read=readCosts({...fallbackCosts,...db.settings})
@@ -19,7 +20,7 @@ export function scenarios(catalog,db,prefs={}){
     ...prefs.settings}
   const packing={}
   const kit=kitOptions(catalog,prefs)
-  for(const key of kit?[...parts,...kitParts]:parts){
+  for(const key of pricedKeys(catalog)){
     const first=catalog.offers[key][0]
     const v={price:first.price,count:first.count,stock:0,...prefs.packing?.[key]}
     packing[key]={...v,rate:v.price/v.count}
@@ -27,6 +28,13 @@ export function scenarios(catalog,db,prefs={}){
   return {settings,packing,kit,inventory:availableStock(db),base,complete:!read.error&&base.machine!=null,
     products:catalog.products.map(p=>{
       const current={...p,stock:0,validated:false,...prefs.products?.[p.key]}
+      // Un ancien forfait personnalisé reste prioritaire jusqu’au choix du prix au lot.
+      if(p.attachment){
+        const manual=prefs.products?.[p.key]?.consumables
+        current.consumables=manual??0
+        current.attachment={...p.attachment,dose:current.dose??p.attachment.dose,manual:manual!=null,
+          unitCost:packing[p.attachment.key].rate*(current.dose??p.attachment.dose)}
+      }
       if(p.kit&&current.postMode!=='custom'){
         const prices=parcelOptions(catalog,current)
         const rate=prices[current.postMode==='relay'?1:0]
@@ -112,7 +120,11 @@ function trayPrice(plan,rows,trays){
   const n=total(()=>1),pieces=total(p=>p.pc)
   const measure=printed(plan,trays)
   const {filament,power,equipment}=measure
-  const needs=Object.fromEntries(supplyKeys(packing).map(k=>[k,mass(total(p=>parts.includes(k)?p[k]:kitNeed(plan.kit,p)[k]||0))]))
+  const needs=Object.fromEntries(supplyKeys(packing).map(k=>[k,mass(total(p=>{
+    if(parts.includes(k))return p[k]
+    if(p.attachment?.key===k&&!p.attachment.manual)return p.attachment.dose
+    return kitNeed(plan.kit,p)[k]||0
+  }))]))
   const supply=shopping(packing,needs)
   const hardware=sum(supply,o=>o.key==='box'?0:o.cost)
   const consumables=total(p=>p.consumables),inbound=total(p=>p.inbound),design=total(p=>p.design)

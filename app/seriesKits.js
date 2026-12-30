@@ -1,14 +1,20 @@
 // Conserver la peinture en ml PAR couleur. Un assortiment est épuisé dès
 // qu’une teinte vient à manquer, même si d’autres flacons sont pleins.
 export const kitParts=['sealed','paint','pots','brush','card','filler','box']
+export const attachments=['glue','pads','tape']
+export const tools={opener:1,flat:1,cutter:1,pipettes:6}
+export const optionalParts=[...attachments,...Object.keys(tools)]
+export const isTool=key=>Object.hasOwn(tools,key)
 export const supplyNames={switch:'Switchs',ring:'Anneaux',sealed:'Palettes prêtes',paint:'Peinture par teinte',
-  pots:'Godets vides',brush:'Pinceaux',card:'Kraft A4',filler:'Frisure de papier',box:'Boîtes postales'}
+  pots:'Godets vides',brush:'Pinceaux',card:'Kraft A4',filler:'Frisure de papier',box:'Boîtes postales',
+  glue:'Colle instantanée',pads:'Pastilles adhésives',tape:'Ruban double face',opener:'Pince à anneaux brisés',
+  flat:'Pince plate',cutter:'Pince coupante à ras',pipettes:'Pipettes de dosage'}
 export const kitDefaults={mode:'sealed',dose:2.5,extra:10,minutes:3,grass:8,protection:.35}
-export const unitFor=key=>key==='paint'?' ml':key==='filler'?' g':''
+export const unitFor=key=>key==='paint'?' ml':['glue','filler'].includes(key)?' g':key==='tape'?' cm':''
 export const kitOptions=(catalog,prefs)=>catalog.easter?{...kitDefaults,...prefs.kit}:null
 const round=n=>Math.round(n*1e6)/1e6
 export const paintDose=k=>round(k.dose*(1+k.extra/100))
-export const supplyKeys=packing=>['switch','ring',...kitParts].filter(k=>Object.hasOwn(packing,k))
+export const supplyKeys=packing=>['switch','ring',...kitParts,...attachments].filter(k=>Object.hasOwn(packing,k))
 
 export function supplyPreset(catalog,index){
   return Object.fromEntries(kitParts.flatMap(key=>{

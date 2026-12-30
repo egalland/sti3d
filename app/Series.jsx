@@ -4,9 +4,12 @@ import {ArrowDown,ArrowUpRight,Boxes,Box,Check,ChevronDown,ChevronRight,Download
 import {duration,fmt,money,shortDate,weight} from './data'
 import {listingLink} from './etsy.js'
 import {parisDay,validDay} from './market.js'
-import {batch,basket,maxUnits,mixedBatch,parts,pilotBatch,scenarios,stockResult,suggestion} from './seriesPlan.js'
+import {batch,basket,maxUnits,mixedBatch,pilotBatch,scenarios,stockResult,suggestion} from './seriesPlan.js'
 import {Egg,Palette} from 'lucide-react'
 import {paintOptions,parcelOptions,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
+import {rateLabel,sizeLabel} from './seriesSupplies.js'
+import Field,{AttachmentDose} from './SeriesField.jsx'
+import Supplies from './Supplies.jsx'
 import './series.css'
 
 const outside={target:'_blank',rel:'noreferrer noopener'}
@@ -16,8 +19,8 @@ const percent=n=>n==null?'—':fmt(n,1)+' %'
 const colors=rolls=>rolls.map(r=>weight(r.grams)+' en '+r.name).join(' · ')
 const date=d=>d?shortDate(d+'T12:00:00Z'):'—'
 const costOf=(e,n)=>e.complete?money(n):'—'
-const amountOf=(x,num)=>fmt(num,4)+unitFor(x.key)
-const supplyRate=x=>x.key==='paint'?money(x.rate*1000)+' / 1 000 ml de chaque teinte':x.key==='filler'?money(x.rate*1000)+' / kg':money(x.rate)+' / unité'
+const amountOf=(x,num)=>fmt(num,4)+unitFor(x.key)+(x.key==='paint'?' / teinte':'')
+const supplyRate=x=>rateLabel(x.key,x.rate)
 const countText=p=>p.switch?p.switch+' touche'+(p.switch>1?'s':''):p.unit==='trio'?'3 marque-pages':p.unit==='paire'?'2 porte-clés':p.pc===1?'1 pièce':p.pc+' pièces'
 const gainClass=n=>n>0?'sr-gain':'sr-warning'
 const pluralUnits=(n,p)=>qty(n,p.unit)
@@ -29,22 +32,6 @@ const compute=async(url,options)=>{
   return data
 }
 
-function Field({label,value,onChange,min=0,max=10000,integer=false,optional=false,placeholder,unit}){
-  const [draft,edit]=useState(null)
-  const valid=raw=>raw.trim()!==''&&Number.isFinite(+raw)&&+raw>=min&&+raw<=max&&(!integer||Number.isInteger(+raw))
-  const invalid=draft!==null&&!valid(draft)&&!(optional&&draft==='')
-  return <label className="sr-field"><span>{label}</span><span className="sr-input">
-    <input type="number" min={min} max={max} step={integer?1:'any'} inputMode={integer?'numeric':'decimal'}
-      value={draft??value??''} aria-invalid={invalid} placeholder={placeholder}
-      onChange={e=>{
-        const raw=e.target.value
-        edit(raw)
-        if(valid(raw))onChange(+raw)
-        else if(optional&&raw==='')onChange(null)
-      }} onBlur={()=>edit(null)}/>
-    {unit&&<span>{unit}</span>}
-  </span>{invalid&&<small>De {min} à {max}{integer?' en nombres entiers':''}</small>}</label>
-}
 function Disclosure({title,extra,children,open=false}){
   return <details className="sr-disclosure" open={open||undefined}>
     <summary><span>{title}</span>{extra&&<small>{extra}</small>}<ChevronDown size={18}/></summary>
@@ -171,19 +158,21 @@ function Materials({row,shown,catalog,setPack,plan}){
         {shown.supply.map(s=><div className="sr-offers" key={s.key}><b>{names[s.key]}</b>
           {catalog.offers[s.key].map(o=><div className="sr-offer" key={o.url}>
             <div><a className="sr-link" href={o.url} {...outside}>{o.name}<ArrowUpRight size={14}/></a>
-              <small>{money(o.price)} pour {amountOf(s,o.count)}{s.key==='paint'?' par teinte, six teintes':o.count>1?' · '+supplyRate({key:s.key,rate:o.price/o.count}):''}</small></div>
+              <small>{money(o.price)} pour {amountOf(s,o.count)}{s.key==='paint'?', six teintes':o.count>1?' · '+supplyRate({key:s.key,rate:o.price/o.count}):''}</small>
+              {o.note&&<small>{o.note}</small>}</div>
             <button type="button" className="btn" aria-pressed={o.count===s.count&&o.price===s.price} onClick={()=>setPack(s.key,{count:o.count,price:o.price})}>{o.count===s.count&&o.price===s.price?'Retenu':'Simuler'}</button>
           </div>)}
           <div className="sr-fields sr-three">
             <Field label="Prix du lot" unit="€" value={s.price} onChange={price=>setPack(s.key,{price})}/>
-            <Field label={s.key==='paint'?'ml / teinte':s.key==='filler'?'g / lot':'Pièces / lot'} min={1} integer value={s.count} onChange={count=>setPack(s.key,{count})}/>
-            <Field label={s.key==='paint'?'ml restants¹':'En réserve'} unit={unitFor(s.key)} max={100000} integer value={s.stock} onChange={stock=>setPack(s.key,{stock})}/>
+            <Field label={sizeLabel(s.key)} min={1} integer value={s.count} onChange={count=>setPack(s.key,{count})}/>
+            <Field label={s.key==='paint'?'ml restants¹':'En réserve'} unit={unitFor(s.key)} max={100000} integer={!unitFor(s.key)} value={s.stock} onChange={stock=>setPack(s.key,{stock})}/>
           </div>
         </div>)}
         {p.kit&&plan.kit.mode==='bulk'&&<p>¹ Saisis le volume restant de la couleur la moins fournie. Le prix du lot comprend les six bidons. Les autres couleurs peuvent avoir un surplus.</p>}
         <p>Les tarifs et les réserves sont communs aux modèles qui utilisent les mêmes fournitures. Les calculs gardent les décimales du prix unitaire.</p>
       </Disclosure>
     </>}
+    <a className="sr-link" href="#supplies"><ShoppingBag size={16}/>Toutes les fournitures et les pinces <ArrowUpRight size={15}/></a>
   </section>
 }
 
@@ -208,8 +197,8 @@ function Compare({row,plan,change,catalog}){
   const {p,one,lot,chosen,amount}=row
   const q=chosen?.n??0
   const costs=[
-    ['PLA',v=>money(v.filament)],...parts.filter(key=>p[key]).map(key=>[names[key],v=>money(v.supply.find(s=>s.key===key).cost)]),
-    ...(p.kit?one.supply.filter(s=>s.key!=='box').map(s=>[names[s.key],v=>money(v.supply.find(a=>a.key===s.key)?.cost)]):[]),
+    ['PLA',v=>money(v.filament)],
+    ...one.supply.filter(s=>s.key!=='box').map(s=>[names[s.key],v=>money(v.supply.find(a=>a.key===s.key)?.cost)]),
     ...(p.consumables?[[p.switch?'Colle':'Adhésif',v=>money(v.consumables)]]:[]),
     ['Électricité',v=>money(v.power)],['Machine, AMS et entretien',v=>costOf(v,v.equipment)],
     ['Pertes prévues',v=>costOf(v,v.wastage)],['Conception',v=>money(v.design)],
@@ -261,7 +250,7 @@ function Compare({row,plan,change,catalog}){
       <div className="sr-fields sr-pair">
         <Field label={p.kit?'Temps hors remplissage':'Temps manuel / vente'} unit="min" value={p.manual} onChange={manual=>change({manual})}/>
         <Field label="Conception / vente" unit="€" value={p.design} onChange={design=>change({design})}/>
-        {(p.switch>0||p.consumables>0||row.original.consumables>0)&&<Field label="Colle ou adhésif / vente" unit="€" value={p.consumables} onChange={consumables=>change({consumables})}/>}
+        {p.attachment?<AttachmentDose product={p} change={change}/>:(p.switch>0||p.consumables>0||row.original.consumables>0)&&<Field label="Colle ou adhésif / vente" unit="€" value={p.consumables} onChange={consumables=>change({consumables})}/>}
         {(p.ring>0||p.kit)&&<Field label="Port fournisseur / vente" unit="€" value={p.inbound} onChange={inbound=>change({inbound})}/>}
       </div>
       <p>Coût machine amorti sur {fmt(plan.base.lifetime,0)} h. Puissance de {fmt(plan.base.watts)} W à {money(plan.base.kwh)}/kWh. La provision de {percent(plan.settings.loss)} de ratés porte sur l’impression seule. Le poids et la durée restent ceux du tranchage réussi.</p>
@@ -342,7 +331,7 @@ function Paint({row,plan,catalog,setKit,setPack}){
         <div className="sr-fields sr-three">
           <Field label="Prix du lot" unit="€" value={a[key].price} onChange={price=>setPack(key,{price})}/>
           <Field label={key==='paint'?'ml / teinte':'Unités / lot'} min={1} integer value={a[key].count} onChange={count=>setPack(key,{count})}/>
-          <Field label={key==='paint'?'ml restants¹':'En réserve'} integer max={100000} value={a[key].stock} onChange={stock=>setPack(key,{stock})}/>
+          <Field label={key==='paint'?'ml restants¹':'En réserve'} integer={!unitFor(key)} max={100000} value={a[key].stock} onChange={stock=>setPack(key,{stock})}/>
         </div></div>)}
       <p>¹ Indique les ml disponibles dans le bidon le moins rempli. Le prix d’un lot couvre les six couleurs. Le volume à verser reste limité à la contenance du godet de 3 ml.</p>
     </Disclosure>
@@ -381,13 +370,13 @@ function Pilot({catalog,plan}){
     <Disclosure title="Liste de courses pour le test" extra="Deux kits">
       <p>Simulation aux tarifs des petits lots relevés le {date(catalog.asOf)}. La palette revient à {money(palette)} avec le palier applicable à cet achat. Les tarifs personnalisés de fournitures restent dans ton plan.</p>
       {ready.supply.concat(bulk.supply.filter(t=>['paint','pots'].includes(t.key))).map(t=>{
-        const o=catalog.offers[t.key][1]||catalog.offers[t.key][0]
+        const o=catalog.offers[t.key].find(x=>x.count===t.count&&x.price===t.price)||catalog.offers[t.key][0]
         return <div key={t.key} className="sr-offer">
           <div><a className="sr-link" {...outside} href={o.url}>{o.name}<ArrowUpRight size={14}/></a>
           <small>{t.key==='sealed'?'Palettes · ':['paint','pots'].includes(t.key)?'En vrac · ':''}{t.packs?t.packs+' × '+amountOf(t,t.count):'En stock'}</small></div>
           <b>{money(t.buy)}</b></div>
       })}
-      <small>Une seule option de peinture à retenir. Vérifie les minimums de commande, les frais de livraison et la taille du pinceau. Adhésif et protections sont provisionnés à l’usage.</small>
+      <small>Une seule option de peinture à retenir. Vérifie les minimums de commande, les frais de livraison et la taille du pinceau. Les protections sont provisionnées à l’usage.</small>
     </Disclosure>
   </section>
 }
@@ -549,13 +538,14 @@ function Overview({totals,active,plan}){
       {totals.supply.length>0&&<div className="sr-charge"><ShoppingBag size={21}/><div>
         <b>{money(totals.buy)} de fournitures à acheter pour tout le plan</b>
         {totals.supply.map(x=><span key={x.key}>{names[x.key]} · {amountOf(x,x.required)} nécessaires · {amountOf(x,x.stock)} en réserve · {qty(x.packs,'lot')} de {amountOf(x,x.count)} à acheter · {money(x.buy)}</span>)}
-        <small>Un seul achat par fourniture, avant port fournisseur. Les lots sont partagés entre les modèles. Le reliquat reste en réserve.</small></div></div>}
+        <small>Un seul achat par fourniture, avant port fournisseur. Les lots sont partagés entre les modèles. Le reliquat reste en réserve.</small>
+        <a className="sr-link" href="#supplies">Voir les fournitures et l’outillage <ArrowUpRight size={15}/></a></div></div>}
       <p>Les coûts supposent un colis par vente. Les totaux reprennent les quantités de tous les modèles, même masqués par le filtre. Aucun stock n’est débité et aucune impression n’est lancée.</p>
     </>:<p>Ton plan est vide. Choisis une quantité sur une fiche ou conserve le conseil calculé d’après la veille.</p>}
   </section>
 }
 
-function Workshop({db,source,refresh}){
+function Workshop({db,source,refresh,supplies}){
   const {catalog,revision}=source
   const [stored,remember]=useState(source.prefs),[prefs,edit]=useState(source.prefs),[etag,tag]=useState(source.etag)
   const [feedback,report]=useState(''),[saving,saveBusy]=useState(false)
@@ -614,13 +604,14 @@ function Workshop({db,source,refresh}){
     report('');saveBusy(true)
     try{
       const data=await compute('/api/series',{method:'PUT',headers:{'Content-Type':'application/json','X-Strate':'1'},body:JSON.stringify({revision,etag,prefs})})
-      tag(data.etag);remember(prefs);report('Plan enregistré')
+      tag(data.etag);remember(prefs);report(supplies?'Fournitures et plan enregistrés':'Plan enregistré')
     }catch(e){report(e.message)}
     finally{saveBusy(false)}
   }
   const filters=[['season',catalog.label,Heart],...(catalog.easter?[['easter',catalog.easter.label,Egg]]:[]),['switch','Switchs',Keyboard],['all','Tout',Boxes]]
   const {settings}=plan
   return <div className="sr">
+    {supplies?<Supplies {...{plan,catalog,totals,active,busy,failure,setPack}} setKit={v=>set(['kit'],v)} change={(k,v)=>set(['products',k],v)}/>:<>
     <div ref={toolbar} className="sr-toolbar" tabIndex={-1}>
       <div className="sr-chips" aria-label="Familles de modèles">{filters.map(([id,label,Icon])=>
         <button key={id} onClick={()=>family(id)} aria-pressed={id===filter}><Icon size={16}/>{label}</button>)}</div>
@@ -682,6 +673,7 @@ function Workshop({db,source,refresh}){
       <div className="sr-between"><a className="sr-link" href="#etsy">Veille Etsy <ArrowUpRight size={15}/></a>
         <button className="sr-link" onClick={()=>go(toolbar)}>Retour aux modèles ↑</button></div>
     </div>
+    </>}
     {(dirty||feedback)&&<div className="sr-save" role="status">
       <span>{feedback||'Modifications à enregistrer avant de quitter'}</span>
       {dirty?<div className="sr-actions"><button className="btn" disabled={saving} onClick={()=>{edit(stored);report('')}}>Annuler</button>
@@ -692,7 +684,7 @@ function Workshop({db,source,refresh}){
   </div>
 }
 
-export default function Series({db}){
+export default function Series({db,supplies=false}){
   const [source,load]=useState(null),[error,fail]=useState(''),[attempt,retry]=useState(0)
   function refresh(){fail('');load(null);retry(n=>n+1)}
   useEffect(()=>{
@@ -706,5 +698,5 @@ export default function Series({db}){
   if(!source.catalog)return <div className="sr"><div className="sr-panel"><h3>Le catalogue des séries est vide</h3>
     <p>Les modèles et tranchages sont conservés dans le catalogue privé de l’atelier.</p>
     <button className="btn" onClick={refresh}>Relire le catalogue</button></div></div>
-  return <Workshop {...{db,source,refresh}}/>
+  return <Workshop {...{db,source,refresh,supplies}}/>
 }

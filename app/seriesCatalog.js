@@ -1,6 +1,6 @@
 import {validDay} from './market.js'
-import {parts,maxUnits} from './seriesPlan.js'
-import {kitParts} from './seriesKits.js'
+import {parts,maxUnits,pricedKeys} from './seriesPlan.js'
+import {attachments,isTool,unitFor} from './seriesKits.js'
 
 const check=(condition,error='Données de série invalides.')=>{if(!condition)throw Error(error)}
 const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
@@ -10,6 +10,7 @@ const key=name=>typeof name==='string'&&/^[a-z][a-z0-9-]{0,40}$/.test(name)&&!Ob
 const text=(s,n=180)=>typeof s==='string'&&s.trim().length>0&&s.length<=n&&!/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(s)
 const link=url=>text(url,350)&&/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(url)
 const list=(v,max,min=1)=>Array.isArray(v)&&v.length>=min&&v.length<=max
+const measure=(k,n,max=100000)=>unitFor(k)?money(n,max):integer(n,max)
 const picks=(o,test)=>{check(object(o)&&Object.keys(o).every(k=>Object.hasOwn(test,k)&&test[k](o[k])))}
 export const validAsset=name=>typeof name==='string'&&/^[a-f0-9]{64}\.(?:3mf|webp|stl|pdf)$/.test(name)
 export const seriesRoot='series-v1/'
@@ -51,6 +52,10 @@ export function catalogAssets(catalog){
     check(key(p.key)&&!ids.has(p.key)&&text(p.name,64)&&text(p.unit,32)&&text(p.dims)&&text(p.how,600)&&text(p.note,400))
     check(typeof p.seasonal==='boolean'&&integer(p.qty,maxUnits,2)&&integer(p.pc,100,1)&&
       parts.every(k=>integer(p[k],100))&&['consumables','inbound','design','ship','price','manual'].every(k=>money(p[k]))&&p.price>0)
+    if(p.attachment!=null){
+      const {key:k,dose}=p.attachment
+      check(attachments.includes(k)&&Object.hasOwn(catalog.offers,k)&&measure(k,dose,10000))
+    }
     check(list(p.refs,25,0)&&new Set(p.refs.map(r=>r.id)).size===p.refs.length)
     for(const r of p.refs)check(typeof r.id==='string'&&/^[1-9]\d{0,19}$/.test(r.id)&&text(r.label)&&typeof r.indirect==='boolean')
     if(p.kit!=null){
@@ -80,9 +85,10 @@ export function catalogAssets(catalog){
     ids.add(m.key)
   }
   if(catalog.gauge)record(catalog.gauge,'calibre-switch','stl')
-  for(const k of season?[...parts,...kitParts]:parts){
+  for(const k of pricedKeys(catalog)){
     const offers=catalog.offers[k]
-    check(list(offers,12)&&offers.every(o=>text(o.name,100)&&money(o.price)&&integer(o.count,10000,1)&&link(o.url)))
+    check(list(offers,12)&&offers.every(o=>text(o.name,100)&&money(o.price)&&integer(o.count,10000,1)&&link(o.url)&&
+      (o.note==null||text(o.note,180))))
   }
   for(const s of catalog.instagram)check(text(s.label,100)&&text(s.note,240)&&link(s.url)&&
     (s.from==null||['likes','saved','both'].includes(s.from))&&
@@ -107,8 +113,11 @@ export function validatePrefs(prefs,catalog){
     margin:n=>money(n,99),cutoff:d=>validDay(d)&&d<=catalog.event&&Date.parse(catalog.event)-Date.parse(d)<=365*86400000
   })
   const inventory=prefs.packing||{}
-  check(object(inventory)&&Object.keys(inventory).every(k=>parts.includes(k)||catalog.easter&&kitParts.includes(k)))
-  for(const entry of Object.values(inventory))picks(entry,{count:n=>integer(n,10000,1),price:amount,stock:n=>integer(n,100000)})
+  const keys=pricedKeys(catalog)
+  check(object(inventory)&&Object.keys(inventory).every(k=>keys.includes(k)))
+  for(const [k,entry] of Object.entries(inventory))picks(entry,{
+    count:n=>integer(n,10000,1),price:amount,stock:n=>measure(k,n),target:n=>isTool(k)&&integer(n,10000)
+  })
   const products=prefs.products||{}
   check(object(products))
   for(const [id,p] of Object.entries(products)){
@@ -117,7 +126,8 @@ export function validatePrefs(prefs,catalog){
     picks(p,{stock:n=>integer(n,100000),validated:v=>typeof v==='boolean',target:v=>v===null||integer(v,100000),
       postMode:v=>!!product.kit&&['home','relay','custom'].includes(v),
       parcel:n=>!!product.kit&&integer(n,catalog.easter.post.at(-1).max,1),
-      price:n=>amount(n)&&n>0,ship:amount,manual:amount,consumables:amount,inbound:amount,design:amount,
+      price:n=>amount(n)&&n>0,ship:amount,manual:amount,consumables:n=>amount(n)||!!product.attachment&&n===null,
+      dose:n=>!!product.attachment&&measure(product.attachment.key,n,10000),inbound:amount,design:amount,
       quantity:n=>n===null||integer(n,maxUnits)})
   }
   return prefs
