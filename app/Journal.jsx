@@ -1,10 +1,11 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { Check, CirclePlay, Download, Image as ImageIcon, Import, Pencil, Plus, Search, Settings2, Trash2 } from "lucide-react";
+import { Box, ChartNoAxesColumn, Check, ChevronDown, ChevronUp, ChevronsUpDown, CirclePlay, Download, Ellipsis, Filter, Image as ImageIcon, Import, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, X } from "lucide-react";
 import { unit, fileUrl, storeFile, baseName } from "./data.js";
 import { parisDate } from "./metrics.js";
 import { debits, amendJobStock } from "./journalStock.js";
 import { priceJournalRows } from "./stockPrices.js";
+import { columns, initialSort, nextSort, sortJournal } from "./journalSort.js";
 import { attempts, clock, csvHeader, figure, isDone, journalEditEntry, journalSlots, labels, mergeRows, origins, parseCSV, plannedGrams, platePNG, summary } from "./journal.js";
 import "./journal.css";
 import {reconcile} from "./reconcile.js";
@@ -17,7 +18,7 @@ const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowe
 const quantity = (n,label) => n + " " + label + (n === 1 ? "" : "s");
 const count = n => quantity(n,"tâche");
 const durationNames = { measured:"Mesurée", displayed:"Affichée", observed:"Observée par l’agent" };
-const fields = { query: "", status: "", from: "", to: "", machine: "", origin: "", order: "new", movies:false };
+const fields = { query: "", status: "", from: "", to: "", machine: "", origin: "", movies:false };
 const clipLength=t=>t.durationMs?(t.durationMs<1000?" · < 1 s":" · "+Math.round(t.durationMs/1000)+" s"):"";
 
 function Tile({ name, value, children }) {
@@ -98,7 +99,7 @@ export function PlatePreview({row,image,video=false}){
   </div>
 }
 
-function Attempt({ row, db, editJournal, record, openModel, previewPlate }) {
+function Attempt({ row, db, editJournal, record, openModel, previewPlate, showQty }) {
   const r = figure(row, db.settings);
   const model = db.models.find(m => m.id === r.modelId);
   const version = model?.versions.find(v=>v.id===(r.versionId||model.main));
@@ -106,9 +107,9 @@ function Attempt({ row, db, editJournal, record, openModel, previewPlate }) {
   const done = isDone(r);
   const status = r.pending ? "À vérifier" : labels[r.status];
   const edit = () => r.origin === "catalog" ? record(r.modelId, r.versionId, r.id) : editJournal(row);
-  return <article className="jr-row">
-    <div className="jr-date"><b>{r.undated?"Date inconnue":date(r.date)}</b><small>{r.undated?"Saisi le "+date(r.date):r.time || "Heure inconnue"}</small></div>
-    <div className="jr-object">
+  return <div role="row" className="jr-row">
+    <div role="cell" className="jr-date"><b>{r.undated?"Date inconnue":date(r.date)}</b><small>{r.undated?"Saisi le "+date(r.date):r.time || "Heure inconnue"}</small></div>
+    <div role="cell" className="jr-object">
       {image && <button className="jr-thumb" aria-label={"Agrandir l’aperçu de "+r.title} onClick={()=>previewPlate(r,image)}>
         <img src={fileUrl(image)} loading="lazy" alt="" width="76" height="76"/></button>}
       <div className="jr-caption">
@@ -121,15 +122,16 @@ function Attempt({ row, db, editJournal, record, openModel, previewPlate }) {
       {r.studioParts?.length ? <Parts row={r}/> : r.material && <small>{r.material}</small>}
       {r.note && !(r.confidence === "medium" && r.note === "Estimation de tranchage à confirmer") && <small>{r.note}</small>}
     </div></div>
-    <div className="jr-status"><b data-state={r.pending ? "unknown" : r.status}>{status}</b>
+    <div role="cell" className="jr-status"><b data-state={r.pending ? "unknown" : r.status}>{status}</b>
       {r.pending && <small>{labels[r.status]} au relevé</small>}
       {r.stockStatus==="debited" && <small>Stock déduit</small>}
       {r.stockStatus==="review" && r.status==="success" && <button className="jr-link jr-warn" onClick={edit}>Stock à vérifier</button>}
       {r.suggested && <small>Relevé · {labels[r.suggested]} à confirmer</small>}
       {!r.suggested && !r.pending && r.status === "printing" && <small>Au dernier relevé</small>}
-      {r.qty != null && <small>{r.qty} pièce{r.qty > 1 ? "s" : ""}</small>}
+      {r.qty != null && <small className="jr-inline-qty">{r.qty} pièce{r.qty > 1 ? "s" : ""}</small>}
     </div>
-    <div><b>{clock(done ? r.elapsed : r.estimatedS ?? r.plannedS)}</b>
+    {showQty && <div role="cell" className="jr-qty"><b>{r.qty ?? "—"}</b></div>}
+    <div role="cell" className="jr-duration"><b>{clock(done ? r.elapsed : r.estimatedS ?? r.plannedS)}</b>
       <small>{durationNames[r.durationKind] || (!done && (r.estimatedS != null || r.plannedS != null) ? "Prévue" : "Durée inconnue")}</small>
       {r.display && <small>Source · {r.display}</small>}
       {r.plannedDisplay && <small>Prévision affichée · {r.plannedDisplay}</small>}
@@ -137,27 +139,63 @@ function Attempt({ row, db, editJournal, record, openModel, previewPlate }) {
       {r.autoSeq != null && r.observedS>0 && r.durationKind !== "observed" && <small>{r.partial ? "Relevé partiel" : "Observation"} · {clock(r.observedS)} · hors cumul</small>}
       {r.observed!=null && <small>{unit(r.observed, "min")} observées{r.partial ? " en partie" : ""}</small>}
     </div>
-    <div><b>{unit(r.g ?? r.estimatedG,"g")}</b>
+    <div role="cell" className="jr-grams"><b>{unit(r.g ?? r.estimatedG,"g")}</b>
       <small>{r.g != null ? "Mesuré" : r.estimatedG == null ? "Poids inconnu" : r.forecastOnly || !r.projectedMaterial ? "Prévu · hors bilan" : "Estimé"}</small>
       {r.projectedMaterial && r.confidence && <small className={r.confidence==="medium"?"jr-warn":""}>{r.confidence==="medium"?"À confirmer":r.studioParts && r.origin==="studio"?"Bambu Studio":"Confiance forte"}</small>}
       {r.g != null && r.estimatedG != null && <small>Estimé · {unit(r.estimatedG,"g")}</small>}
     </div>
-    <div><b>{done ? price(r.cost) : price(r.forecastCost)}</b>
+    <div role="cell" className="jr-cost"><b>{done ? price(r.cost) : price(r.forecastCost)}</b>
       <small>{!done ? r.forecastCost!=null?"Prévu · hors bilan":"Hors bilan" : r.subtotal == null ? "Coût inconnu" : r.cost == null ? "Partiel" : r.costEstimated ? "Estimé" : "Calculé"}</small>
       {done && r.energyCost != null && <small>Élec. {r.estimatedKwh != null ? "≈ " : ""}{price(r.energyCost)}</small>}
       {done && r.filamentCost != null && <small>{r.filamentSource==="stock"?"Bobines":"Matière"} {price(r.filamentCost)}</small>}
     </div>
-    <button className="icon jr-edit" aria-label={"Modifier " + r.title} onClick={edit}><Pencil size={17}/></button>
-  </article>;
+    <div role="cell" className="jr-edit"><button className="icon" aria-label={"Modifier " + r.title} onClick={edit}><Pencil size={17}/></button></div>
+  </div>;
+}
+
+// Le collecteur reste monté, même lorsque son panneau est fermé.
+export function JournalSyncPanel({page,children}) {
+  const journal = page === "journal";
+  return <div id="jr-sync-panel" className="jr-sync-panel" popover={journal ? "auto" : undefined}
+    role={journal ? "dialog" : undefined} aria-labelledby={journal ? "jr-sync-title" : undefined}>
+    {journal && <div className="jr-panel-title">
+      <h2 id="jr-sync-title">Synchronisation</h2>
+      <button className="icon" type="button" aria-label="Fermer la synchronisation" popoverTarget="jr-sync-panel" popoverTargetAction="hide"><X size={18}/></button>
+    </div>}
+    {children}
+  </div>;
+}
+
+function SortHeaders({headings,sort,change}) {
+  return <div role="row" className="jr-row jr-header">
+    {headings.map(([key,label]) => {
+      const active = sort.key === key;
+      const Icon = !active ? ChevronsUpDown : sort.direction === "ascending" ? ChevronUp : ChevronDown;
+      return <div key={key} role="columnheader" aria-sort={active ? sort.direction : undefined}>
+        <button type="button" onClick={()=>change(key)}
+          title={"Trier par " + label.toLowerCase() + (nextSort(sort,key).direction === "ascending" ? " · ordre croissant" : " · ordre décroissant")}>
+          {label}<Icon size={16} aria-hidden="true"/>
+        </button>
+      </div>;
+    })}
+    <div role="columnheader"><span className="jr-hidden">Modifier</span></div>
+  </div>;
 }
 
 export default function Journal({ db, importJournal, editJournal, settings, record, openModel, previewPlate }) {
   const [filter, set] = useState(fields);
+  const [sort,setSort] = useState(initialSort);
+  const [panel,setPanel] = useState("");
   const [limit, setLimit] = useState(50);
   const all = useMemo(() => priceJournalRows(db,attempts(db)), [db]);
+  const showQty = all.some(r=>r.qty != null);
+  const headings = columns.filter(([key])=>key !== "qty" || showQty);
+  const order = sort.key === "qty" && !showQty ? initialSort : sort;
+  const change = key => {setSort(nextSort(order,key)); setLimit(50)};
+  const toggle = key => setPanel(panel === key ? "" : key);
   const machines = [...new Set(all.map(j => j.machine).filter(Boolean))].sort();
   const search = normalize(filter.query.trim());
-  const rows = all.filter(r =>
+  const filtered = all.filter(r =>
     (!filter.movies || r.timelapse) &&
     (!filter.status || (filter.status === "missing" ? r.g == null && r.estimatedG == null :
       filter.status === "review" ? r.stockStatus==="review" && r.status==="success" :
@@ -167,38 +205,66 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
     (!filter.origin || filter.origin === r.origin) &&
     (!(filter.from||filter.to)||!r.undated) && (!filter.from || r.date >= filter.from) && (!filter.to || r.date <= filter.to) &&
     (!search || normalize([r.title, r.machine, r.plate, r.note, r.material, ...(r.studioParts||[]).map(p=>slot(p[2])), origins[r.origin]].join(" ")).includes(search)));
-  if (filter.order === "old") rows.reverse();
+  const rows = sortJournal(filtered,order,db.settings);
   const input = k => ({ value: filter[k], onChange: e => { set({ ...filter, [k]: e.target.value }); setLimit(50); } });
-  const stats = rows.filter(isDone).length;
+  const activeFilters = [filter.from,filter.to,filter.machine,filter.origin,filter.status].filter(Boolean).length;
+  const clips = all.filter(r=>r.timelapse).length;
+  const attention = db.bambuIssue || db.x2dReview?.length > 0;
+  const syncTitle = attention ? "Synchronisation à vérifier" : db.bambuRequest ? "Synchronisation en attente" : "Synchronisation Bambu et X2D";
+  const direction = order.direction === "ascending" ? "croissant" : "décroissant";
+  const DirectionIcon = order.direction === "ascending" ? ChevronUp : ChevronDown;
   return <div className="jr">
     <div className="jr-bar">
-      <p><b>{count(rows.length)}</b> · {rows.filter(j => j.status === "printing" && !j.pending).length} en cours · {rows.length - stats} hors bilan</p>
-      <div>
-        {all.some(r=>r.timelapse)&&<button type="button" className="btn jr-clips" aria-pressed={filter.movies}
-          onClick={()=>{set({...filter,movies:!filter.movies});setLimit(50)}}><CirclePlay size={17}/>Timelapses ({all.filter(r=>r.timelapse).length})</button>}
-        <button className="btn" onClick={settings} title="Tarifs et consommation" aria-label="Tarifs et consommation"><Settings2 size={17}/></button>
-        <button className="btn" onClick={() => importJournal()}><Import size={17}/>Importer</button>
-        <button className="btn" onClick={() => record()}>Avec stock</button>
-        <button className="btn primary" onClick={() => editJournal()}><Plus size={17}/>Tâche</button>
+      <div className="jr-name"><h1>Journal</h1><span role="status">{count(rows.length)}</span></div>
+      <a className="btn jr-tool" href="#galerie" aria-label="Galerie 3D" title="Galerie 3D"><Box size={17}/><span>Galerie 3D</span></a>
+      <button className="btn jr-tool" type="button" aria-label={syncTitle} title={syncTitle} popoverTarget="jr-sync-panel" aria-haspopup="dialog">
+        <RefreshCw size={16}/><span>Synchro</span>{(attention || db.bambuRequest) && <b aria-hidden="true">{attention ? "!" : "…"}</b>}
+      </button>
+      <button type="button" className="btn jr-tool" aria-controls="jr-summary" aria-expanded={panel==="summary"}
+        onClick={()=>toggle("summary")} aria-label="Bilan" title="Bilan"><ChartNoAxesColumn size={17}/><span>Bilan</span></button>
+      <button type="button" className="btn jr-tool" aria-controls="jr-options" aria-expanded={panel==="options"}
+        onClick={()=>toggle("options")} aria-label="Autres actions" title="Import, stock et tarifs"><Ellipsis size={18}/></button>
+      <button type="button" className="btn primary jr-add" aria-label="Ajouter une tâche" title="Ajouter une tâche" onClick={() => editJournal()}><Plus size={17}/><span>Tâche</span></button>
+    </div>
+    <div id="jr-options" hidden={panel!=="options"} className="jr-options">
+      <button type="button" className="btn" onClick={() => importJournal()}><Import size={17}/>Importer</button>
+      <button type="button" className="btn" onClick={() => record()}><Plus size={17}/>Avec stock</button>
+      <button type="button" className="btn" onClick={settings}><Settings2 size={17}/>Tarifs et consommation</button>
+    </div>
+    <div className="jr-tools">
+      <label className="jr-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Rechercher une tâche" placeholder="Titre, plateau, matière…" {...input("query")}/></label>
+      <button type="button" className="btn" onClick={()=>toggle("filters")} aria-expanded={panel==="filters"} aria-controls="jr-filters">
+        <Filter size={16}/>Filtres{activeFilters > 0 && " ("+activeFilters+")"}
+      </button>
+      {clips > 0 && <button type="button" className="btn jr-clips" aria-label={"Timelapses ("+clips+")"} title="Afficher les tâches avec timelapse" aria-pressed={filter.movies}
+        onClick={()=>{set({...filter,movies:!filter.movies});setLimit(50)}}><CirclePlay size={17}/><span>Timelapses ({clips})</span></button>}
+      <div className="jr-mobile-sort">
+        <select value={order.key} aria-label="Trier par" onChange={event=>change(event.target.value)}>
+          {headings.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>
+        <button type="button" className="icon" aria-label={"Ordre "+direction+" · inverser le tri"} title="Inverser le tri" onClick={()=>change(order.key)}><DirectionIcon size={18}/></button>
       </div>
     </div>
-    <Totals rows={rows} settings={db.settings}/>
-    <div className="jr-filters">
-      <label className="jr-search"><span><Search size={16}/> Rechercher</span><input type="search" placeholder="Titre, plateau, matière…" {...input("query")}/></label>
+    <div id="jr-filters" hidden={panel!=="filters"} className="jr-filters">
+      <label>Statut ou poids<select {...input("status")}><option value="">Tous</option>{Object.entries(labels).map(([v,s]) => <option key={v} value={v}>{s}</option>)}<option value="missing">Poids inconnu</option><option value="uncertain">À confirmer</option><option value="review">Stock à vérifier</option></select></label>
       <label>Du<input type="date" {...input("from")}/></label>
       <label>Au<input type="date" {...input("to")}/></label>
-      <label>Statut ou poids<select {...input("status")}><option value="">Tous</option>{Object.entries(labels).map(([v,s]) => <option key={v} value={v}>{s}</option>)}<option value="missing">Poids inconnu</option><option value="uncertain">À confirmer</option><option value="review">Stock à vérifier</option></select></label>
       <label>Repère<select {...input("machine")}><option value="">Tous</option>{machines.map(s => <option key={s}>{s}</option>)}</select></label>
       <label>Origine<select {...input("origin")}><option value="">Toutes</option>{Object.entries(origins).map(([v,s]) => <option key={v} value={v}>{s}</option>)}</select></label>
-      <label>Ordre<select {...input("order")}><option value="new">Récentes</option><option value="old">Anciennes</option></select></label>
-      <button className="jr-link" onClick={() => set(fields)}>Réinitialiser</button>
+      <button type="button" className="jr-link" onClick={() => {set(fields);setSort(initialSort);setLimit(50)}}>Réinitialiser</button>
     </div>
     {filter.from && filter.to && filter.from > filter.to && <p role="alert">La fin de période précède le début.</p>}
-    <div className="jr-table">
-      <div className="jr-row jr-header"><span>Date et heure</span><span>Tâche et plateau</span><span>Statut</span><span>Durée</span><span>Filament</span><span>Coût</span><span/></div>
-      {rows.slice(0,limit).map(r => <Attempt key={r.origin + r.id} row={r} db={db} editJournal={editJournal} record={record} openModel={openModel} previewPlate={previewPlate}/>)}
-      {!rows.length && <p className="jr-empty">{all.length ? "Aucune tâche pour ces filtres." : "Ajoute une tâche ou importe ton historique CSV."}</p>}
+    <div id="jr-summary" className="jr-summary" hidden={panel!=="summary"}>
+      {panel==="summary" && <>
+        <p>{rows.filter(j => j.status === "printing" && !j.pending).length} en cours · {rows.length - rows.filter(isDone).length} hors bilan</p>
+        <Totals rows={filtered} settings={db.settings}/>
+      </>}
     </div>
+    <div className="jr-table" role="table" aria-label="Impressions" data-qty={showQty}>
+      <SortHeaders headings={headings} sort={order} change={change}/>
+      {rows.slice(0,limit).map(r => <Attempt key={r.origin + r.id} row={r} db={db} editJournal={editJournal} record={record} openModel={openModel} previewPlate={previewPlate} showQty={showQty}/>)}
+    </div>
+    {!rows.length && <p className="jr-empty">{all.length ? "Aucune tâche pour ces filtres." : "Ajoute une tâche ou importe ton historique CSV."}</p>}
     {rows.length > limit && <button className="btn" onClick={() => setLimit(limit + 50)}>Afficher la suite</button>}
     <p className="jr-note">Les repères sont les libellés des machines dans les relevés. Les tarifs des impressions avec stock sont conservés. Le suivi local se règle dans <a href="#printer">Imprimante</a>. L’extension MakerWorld complète le journal avec les tâches de la X2D associée.</p>
   </div>;

@@ -46,6 +46,17 @@ function unique(rows, label) {
 }
 
 function* descriptors(db) {
+  if (db.galleryPack != null) {
+    check(db.galleryPack.type === "application/zip", "Archive de galerie invalide.");
+    yield db.galleryPack;
+  }
+  if (db.galleryFiles != null) {
+    check(plain(db.galleryFiles), "Associations de galerie invalides.");
+    for (const file of Object.values(db.galleryFiles)) {
+      check(/\.(glb|stl|3mf)$/i.test(file?.name), "Modèle de galerie invalide.");
+      yield file;
+    }
+  }
   for (const row of db.journal ?? []) {
     if (row.preview != null) {
       check(["image/webp","image/png","image/jpeg"].includes(row.preview.type) && (!row.preview.seed || row.preview.type==="image/webp"), "Vignette de journal invalide.");

@@ -1,6 +1,18 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v34** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v35** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Galerie 3D et journal compact
+
+Le **Journal** affiche d’abord les tâches récentes. Cliquer sur un en-tête pour trier les lignes, puis cliquer de nouveau pour inverser le sens. Sur petit écran, utiliser le sélecteur et la flèche. Les valeurs inconnues restent en fin de liste. **Synchro** ouvre les réglages et l’état Bambu et X2D sans suspendre la collecte quand le panneau est fermé. **Bilan**, **Filtres** et le menu **Autres actions** regroupent les outils complémentaires.
+
+La **Galerie** présente les impressions réussies à une échelle commune en millimètres. Glisser sur le fond pour tourner, sur un objet pour le déplacer et avec le bouton droit pour déplacer la caméra. Utiliser la molette ou pincer pour zoomer. Un double-clic ou la liste des impressions centre la vue. La sélection donne accès aux dimensions, à la provenance, à l’isolement de la pièce et à ses médias disponibles. Avec le canevas actif, utiliser les flèches pour déplacer une sélection, Maj et les flèches pour tourner la vue, R pour pivoter et 0 pour recadrer. Les positions restent dans le navigateur. **Ranger** rétablit la disposition initiale.
+
+Une nouvelle réussite apparaît avec le modèle lié lorsqu’il est identifiable et lisible. Sinon, la galerie affiche un support d’aperçu sans échelle. Le bouton d’association accepte un STL en millimètres, un GLB ou un 3MF à un seul plateau. Les aperçus et les films ne permettent pas à eux seuls de récupérer un maillage. Les couleurs et les détails des modèles allégés ou reconstruits sont indicatifs. Les sauvegardes complètes incluent l’archive et les fichiers associés.
+
+**Importer** accepte une archive ZIP privée de 90 Mio au maximum contenant `index.json` et les fichiers GLB autonomes à la racine. Le manifeste contient `version` égal à 1 et une liste `items`. Chaque entrée donne une clé `key` (empreinte SHA-256 du film ou date et heure locales uniques au format `AAAA-MM-JJTHH:mm`), une liste `pieces` de noms de GLB indépendants et une source `source` parmi `project`, `probable` et `paths`. Un champ optionnel `extra` avec `title`, `date` et `time` décrit une impression archivée hors journal. Ce chargement ne crée aucune consommation de filament et ne pilote pas la machine. Garder les modèles et les médias hors du dépôt.
+
+Le relais déjà associé peut proposer un lot sur `PUT /api/atelier/galerie` avec le type `application/zip`, son authentification habituelle et l’empreinte `X-Strate-SHA256`. Dans Galerie, **Modèles du PC** vérifie l’archive et présente le nombre d’objets et d’impressions avant confirmation. Seul le propriétaire peut consulter et enregistrer cette proposition. Le dépôt du fichier ne modifie pas la galerie à lui seul.
 
 ## Aperçus et timelapses
 

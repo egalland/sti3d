@@ -5,14 +5,15 @@ import Collection,{Spool} from './Collection'
 import {loadDb,persist} from './data'
 import {Stock,Record} from './Stock.jsx'
 import Stats from './Stats'
-import Journal,{JournalEdit,JournalImport,PlatePreview} from './Journal.jsx'
+import Journal,{JournalSyncPanel,JournalEdit,JournalImport,PlatePreview} from './Journal.jsx'
 import {remember} from './journal.js'
 import AutoSync from './AutoSync.jsx'
 import {revisionKey} from './bambuSchedule.js'
 import {MakerBridge} from './MakerWorld.jsx'
 import Profit from './Profit.jsx'
 import Market from './Market.jsx'
-import {Store,ListChecks,Factory,ShoppingBasket} from 'lucide-react'
+import Gallery from './Gallery.jsx'
+import {Store,ListChecks,Factory,ShoppingBasket,GalleryHorizontalEnd} from 'lucide-react'
 import Series from './Series.jsx'
 import Atelier from './Atelier.jsx'
 import Direct,{useDirect} from './Direct.jsx'
@@ -23,7 +24,7 @@ import Detail from './Detail'
 import {Import,Preferences} from './Manage'
 import './design.css'
 
-const pages=[['collection','Collection',Box],['file','File',ListChecks],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Coûts et rentabilité',Calculator],['etsy','Veille Etsy',Store],['series','À produire en série',Factory],['supplies','Fournitures',ShoppingBasket]]
+const pages=[['collection','Collection',Box],['file','File',ListChecks],['journal','Journal',BookOpen],['galerie','Galerie',GalleryHorizontalEnd],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Coûts et rentabilité',Calculator],['etsy','Veille Etsy',Store],['series','À produire en série',Factory],['supplies','Fournitures',ShoppingBasket]]
 function PrinterPanel({db,onSnapshot,onRecord}){
   const mount=useRef(null)
   const snapshot=useEffectEvent(onSnapshot)
@@ -190,13 +191,14 @@ export default function Studio(){
     </div></header>
     <main className={"wrap main studio-page page-"+page}>
       {offline&&<div className="warning"><CloudOff size={17}/>Synchronisation interrompue.<button className="btn" onClick={()=>refresh(true)}>Recharger</button></div>}
-      {!['collection','file','stock'].includes(page)&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
+      {!['collection','file','stock','journal','galerie'].includes(page)&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
       {page==='printer'&&<Direct feed={feed}/>}
-      <AutoSync {...{db,save,page,cur,saving,dialog,replace,notify,setInventory,installed}}/>
+      <JournalSyncPanel page={page}><AutoSync {...{db,save,page,cur,saving,dialog,replace,notify,setInventory,installed}}/></JournalSyncPanel>
       <MakerBridge {...{db,save,notify,saving,dialog,modal,detected}}/>
       {page==='collection'&&<Collection {...ctx} installed={installed} ui={ui} setUI={setUI}/>}
       {page==='file'&&<Atelier {...ctx} feed={feed} inventory={currentInventory} planning={planning} consume={()=>plan(null)}/>}
       {page==='journal'&&<Journal {...ctx} settings={settings}/>}
+      {page==='galerie'&&<Gallery {...ctx}/>}
       {page==='stats'&&<Stats db={db} openModel={openModel} onRecord={()=>record()} onSettings={settings}/>}
       {page==='stock'&&<Stock {...ctx} inventory={currentInventory||db.live} feed={feed} dark={dark}/>}
       {page==='profit'&&<Profit {...ctx}/>}
