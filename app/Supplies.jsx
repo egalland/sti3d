@@ -6,13 +6,16 @@ import {ArrowUpRight,Boxes,Brush,Check,ChevronDown,CircleDot,ClipboardList,Downl
 import {fmt,money,shortDate,weight} from './data'
 import Field,{AttachmentDose} from './SeriesField.jsx'
 import BasketComparison from './BasketComparison.jsx'
+import Inventory,{SupplyTabs} from './Inventory.jsx'
+import {supplyPage} from './inventory.js'
 import {batch,mixedBatch,maxUnits} from './seriesPlan.js'
 import {tools,unitFor,paintDose,requirement} from './seriesKits.js'
 import {supplies,categories,titles,hints,amount,packLabel,rateLabel,sizeLabel,terms,supplier,byShop,orderText} from './seriesSupplies.js'
 import './supplies.css'
 
 const icons={switch:Keyboard,ring:KeyRound,glue:Droplet,pads:CircleDot,sealed:Palette,paint:Palette,pots:Boxes,
-  brush:Brush,card:FileStack,filler:Package,tape:Tags,box:Package,opener:Wrench,flat:Wrench,cutter:Scissors,pipettes:Pipette}
+  brush:Brush,card:FileStack,filler:Package,tape:Tags,box:Package,opener:Wrench,flat:Wrench,cutter:Scissors,pipettes:Pipette,
+  gift:Package,compact:Package,outer:Boxes,ribbon:Tags}
 const outside={target:'_blank',rel:'noreferrer noopener'}
 const lots=n=>fmt(n,0)+(n>1?' lots':' lot')
 const count=n=>fmt(n,0)+(n>1?' articles':' article')
@@ -28,7 +31,8 @@ function Offer({x,o,setPack}){
       {!!estimate.packs&&<small>Pour couvrir le besoin, {lots(estimate.packs)} à {money(estimate.buy)} au total</small>}
       {o.note&&<small className="sr-warning">{o.note}</small>}
     </div>
-    <button aria-pressed={selected} onClick={()=>setPack(k,{count:o.count,price:o.price})}>{selected?'Retenu':'Choisir'}</button>
+    <button disabled={o.market?.out||!!o.brushes} aria-pressed={selected} onClick={()=>setPack(k,{count:o.count,price:o.price})}>
+      {o.market?.out?'En rupture':o.brushes?'Panier combiné':selected?'Retenu':'Choisir'}</button>
   </div>
 }
 
@@ -47,6 +51,8 @@ function EditSupply({x,plan,catalog,setKit,setPack,change}){
           <Field label="Surplus à prévoir" value={t.extra} unit="%" max={100} onChange={extra=>setKit({extra})}/>
         </>}
         {k==='filler'&&<Field label="Par panier" value={t.grass} unit="g" max={250} onChange={grass=>setKit({grass})}/>}
+        {k==='filler'&&catalog.offers.gift&&<Field label="Par coffret" value={t.crinkle} unit="g" max={250} onChange={crinkle=>setKit({crinkle})}/>}
+        {k==='ribbon'&&<Field label="Par coffret" value={t.ribbon} unit="cm" max={1000} onChange={ribbon=>setKit({ribbon})}/>}
       </div>
       {linked.length>0&&<small>Quantité estimée par article vendu, à ajuster après essai. Un zéro exclut cette fourniture du modèle.</small>}
       <p>{hints[k]}</p>
@@ -59,7 +65,7 @@ function EditSupply({x,plan,catalog,setKit,setPack,change}){
     </div>
     <div>
       <h4>{x.offers.length===1?'Lien fournisseur':'Comparer les fournisseurs'}</h4>
-      {x.offers.map(o=><Offer key={o.url} {...{o,x,setPack}}/>)}
+      {x.offers.map(o=><Offer key={o.ref||o.url+o.count} {...{o,x,setPack}}/>)}
       {k==='sealed'&&<>
         <small>Prix par palette selon le nombre acheté. Choisis le palier correspondant à ta commande.</small>
         <div className="sr-chips">{catalog.easter.tiers.map(tier=><button key={tier.min} aria-pressed={x.tier?.min===tier.min}
@@ -171,6 +177,8 @@ function PaintMode({plan,setKit}){
 }
 
 export default function Supplies({plan,catalog,active,totals,busy,failure,setPack,setKit,change}){
+  const [page,go]=useState(()=>supplyPage(location.search))
+  const [usedBasket,openBasket]=useState(page==='basket')
   const [filter,choose]=useState('all'),[query,search]=useState(''),[expanded,expand]=useState(null),[editing,focus]=useState(null)
   const [scenario,pickScenario]=useState('plan'),[quantity,setQuantity]=useState(1),[list,show]=useState(false)
   const one=plan.products.find(p=>scenario==='p-'+p.key)
@@ -189,9 +197,30 @@ export default function Supplies({plan,catalog,active,totals,busy,failure,setPac
   const breakdown=preview?preview.rolls:totals.stock?.rolls
   const manual=summary.filter(({p})=>p.attachment?.manual)
   const notice=report.orders.some(x=>x.offer?.note||x.warn)
+  function visit(next){
+    const url=new URL(location.href)
+    if(next==='basket'){
+      openBasket(true)
+      url.searchParams.set('panier','atelier')
+    }else url.searchParams.delete('panier')
+    if(next==='plan')url.searchParams.set('vue','plan')
+    else url.searchParams.delete('vue')
+    history.replaceState(history.state,'',url)
+    go(next)
+  }
+  function advanced(id){
+    choose('all');search('');expand(id);visit('plan')
+    requestAnimationFrame(()=>document.querySelector('.fu [data-supply="'+id+'"]')?.scrollIntoView({block:'center'}))
+  }
   return <div className="fu" onFocus={e=>focus(e.target.closest('[data-supply]')?.dataset.supply||null)}
     onBlur={e=>{if(!e.relatedTarget?.closest('[data-supply]'))focus(null)}}>
-    {catalog.baskets&&<BasketComparison data={catalog.baskets}/>}
+    <SupplyTabs page={page} visit={visit} hasBasket={!!catalog.baskets}/>
+    {catalog.baskets&&usedBasket&&<div hidden={page!=='basket'}>
+      <BasketComparison data={catalog.baskets}/>
+      {catalog.offers.gift&&<p>Le panier atelier couvre les fournitures courantes. Pour le coffret à fenêtre, le ruban et le carton extérieur, sélectionne un coffret dans « Besoins du plan ».</p>}
+    </div>}
+    {page==='stock'&&<Inventory catalog={catalog} lines={supplies(catalog,plan,totals.supply).lines} {...{setPack,visit,advanced}}/>}
+    {page==='plan'&&<>
     <div className="fu-head">
       <div className="sr-chips" aria-label="Familles de fournitures">{filters.map(([id,label])=>
         <button key={id} aria-pressed={filter===id} onClick={()=>{choose(id);search('')}}>{label}</button>)}</div>
@@ -220,7 +249,7 @@ export default function Supplies({plan,catalog,active,totals,busy,failure,setPac
     </section>
     {list&&!loading&&<ShoppingList {...{report,title,catalog}}/>}
     <div className="fu-info">
-      <span>{report.lines.length} références · prix relevés le {date(catalog.asOf)}. Réserves à renseigner, zéro par défaut. Hors filament, forfaits et minimums de commande.</span>
+      <span>{report.lines.length} références · catalogue du {date(catalog.asOf)}. Dates des tarifs dans le stock virtuel. Réserves à renseigner, zéro par défaut. Hors filament, forfaits et minimums de commande.</span>
       <a className="sr-link" href="#stock">Filaments <ArrowUpRight size={14}/></a>
     </div>
     {!visible.length&&<div className="sr-panel">
@@ -248,5 +277,6 @@ export default function Supplies({plan,catalog,active,totals,busy,failure,setPac
       </div>
       <button className="sr-link" onClick={()=>window.scrollTo(0,0)}>Retour en haut ↑</button>
     </div>
+    </>}
   </div>
 }

@@ -136,3 +136,35 @@ test('Les limites des paramètres et le catalogue sont contrôlés côté serveu
   assert.throws(()=>catalogAssets({...catalog,instagram:[{label:'Inspiration',from:'saved',note:'Exemple',url:'https://autre.example/photo/'}]}))
   await assert.rejects(()=>uploadAsset({},{name:file(45,'pdf'),content:btoa('<html>')}))
 })
+
+test('un coffret en volume utilise le calendrier de sa fête et une seule caisse extérieure',()=>{
+  const mini={...make('gift','coffret',7),pc:2,occasion:'valentine',parcel:490,
+    forms:['chat','bol'].map((key,i)=>({key,name:'Objet',file:file(70+i,'stl'),mm:[33,32,41]})),
+    packed:file(81,'webp'),compact:file(82,'webp')}
+  const c={...catalog,products:[...catalog.products,mini],offers:{...catalog.offers,
+    gift:[offer(2,1)],compact:[offer(12,10)],outer:[offer(10,10)],ribbon:[offer(4,1000)]},
+    inventory:{atlas:file(86,'webp'),extra:file(87,'webp')},
+    boxFreight:{compact:{count:10,fee:2,url:'https://example.org/frais'},gift:{count:2,fee:3,url:'https://example.org/port'}}}
+  const a=scenarios(c,db,{kit:{mode:'bulk'}})
+  const p=a.products.at(-1),v=batch(a,p,3)
+  assert.equal(p.ship,8);near(p.inbound,.60)
+  assert.equal(v.needs.compact,3);assert.equal(v.needs.gift,0);assert.equal(v.needs.box,0)
+  assert.equal(v.needs.outer,3);assert.equal(v.needs.ribbon,420);assert.equal(v.needs.filler,45)
+  assert.equal(v.needs.pots,18);assert.equal(v.needs.brush,3);assert.equal(v.needs.paint,8.25)
+  near(v.pack,3*(1+a.kit.protection))
+  near(v.hardware,v.supply.reduce((s,x)=>s+x.cost,0)-3)
+  assert.equal(forecast(p,null,a.settings,p,'2027-02-13').days,0)
+  const alt={kit:{boxMode:'gift',crinkle:8,ribbon:120},packing:{gift:{stock:1}}}
+  const b=scenarios(c,db,alt)
+  const u=batch(b,b.products.at(-1),2)
+  near(b.products.at(-1).inbound,1.90)
+  assert.equal(u.needs.gift,2);assert.equal(u.needs.compact,0);assert.equal(u.needs.sealed,2)
+  assert.equal(u.supply.find(x=>x.key==='gift').packs,1)
+  assert.equal(u.needs.ribbon,240);assert.equal(u.needs.filler,16)
+  assert.equal(validatePrefs(alt,c),alt)
+  assert.throws(()=>validatePrefs({kit:{boxMode:'nope'}},c))
+  assert.equal(catalogAssets(c).get(mini.forms[1].file),'bol.stl')
+  assert.throws(()=>catalogAssets({...c,products:[...catalog.products,{...mini,forms:[mini.forms[0]]}]}))
+  assert.throws(()=>catalogAssets({...c,products:[...catalog.products,{...mini,occasion:'inconnu'}]}))
+  assert.throws(()=>catalogAssets({...c,inventory:{atlas:file(66,'pdf'),extra:file(65,'webp')}}))
+})

@@ -3,31 +3,42 @@
 export const kitParts=['sealed','paint','pots','brush','card','filler','box']
 export const attachments=['glue','pads','tape']
 export const tools={opener:1,flat:1,cutter:1,pipettes:6}
-export const optionalParts=[...attachments,...Object.keys(tools)]
+export const giftParts=['gift','compact','ribbon','outer']
+export const optionalParts=[...attachments,...Object.keys(tools),...giftParts]
+export const isEaster=p=>!!p.kit&&p.occasion!=='valentine'
 export const isTool=key=>Object.hasOwn(tools,key)
 export const supplyNames={switch:'Switchs',ring:'Anneaux',sealed:'Palettes prêtes',paint:'Peinture par teinte',
   pots:'Godets vides',brush:'Pinceaux',card:'Kraft A4',filler:'Frisure de papier',box:'Boîtes postales',
   glue:'Colle instantanée',pads:'Pastilles adhésives',tape:'Ruban double face',opener:'Pince à anneaux brisés',
-  flat:'Pince plate',cutter:'Pince coupante à ras',pipettes:'Pipettes de dosage'}
+  flat:'Pince plate',cutter:'Pince coupante à ras',pipettes:'Pipettes de dosage',
+  gift:'Coffret carré',compact:'Coffret rectangulaire',ribbon:'Ruban satin',outer:'Carton d’expédition'}
 export const kitDefaults={mode:'sealed',dose:2.5,extra:10,minutes:3,grass:8,protection:.35}
-export const unitFor=key=>key==='paint'?' ml':['glue','filler'].includes(key)?' g':key==='tape'?' cm':''
-export const kitOptions=(catalog,prefs)=>catalog.easter?{...kitDefaults,...prefs.kit}:null
+export const unitFor=key=>key==='paint'?' ml':['glue','filler'].includes(key)?' g':['tape','ribbon'].includes(key)?' cm':''
+export const kitOptions=(catalog,prefs)=>catalog.easter?{...kitDefaults,...(catalog.offers.gift?{crinkle:15,ribbon:140,boxMode:catalog.offers.compact?'compact':'gift'}:{}),...prefs.kit}:null
 const round=n=>Math.round(n*1e6)/1e6
 export const paintDose=k=>round(k.dose*(1+k.extra/100))
-export const supplyKeys=packing=>['switch','ring',...kitParts,...attachments].filter(k=>Object.hasOwn(packing,k))
+export const supplyKeys=packing=>['switch','ring',...kitParts,...attachments,...giftParts].filter(k=>Object.hasOwn(packing,k))
 
 export function supplyPreset(catalog,index){
   return Object.fromEntries(kitParts.flatMap(key=>{
     const ref=catalog.offers[key]
-    if(ref.length<2||!ref[index])return []
+    if(ref.length<2||!ref[index]||ref[index].market?.out)return []
     const {count,price}=ref[index]
     return [[key,{count,price}]]
   }))
 }
 
+export function freight(catalog,kit){
+  const key=kit?.boxMode
+  const offer=catalog.boxFreight?.[key]
+  return offer?{...offer,each:offer.fee/offer.count}:null
+}
+
 export function kitNeed(k,p){
   if(!p.kit)return {}
   const bulk=k.mode==='bulk'
+  if(p.kit==='gift')return {sealed:bulk?0:1,paint:bulk?paintDose(k):0,pots:bulk?6:0,brush:1,
+    [k.boxMode||'gift']:1,outer:1,ribbon:k.ribbon??140,filler:k.crinkle??15}
   return {sealed:bulk?0:1,paint:bulk?paintDose(k):0,pots:bulk?6:0,brush:1,
     card:p.kit==='basket'?1:0,filler:p.kit==='basket'?k.grass:0,box:1}
 }
@@ -50,7 +61,7 @@ export function paintOptions(plan,n,tiers=[]){
   const bulkUnit=paint.rate*dose+pots.rate*6
   // Le point de comparaison démarre sans réserve. Il tient compte des
   // conditionnements entiers, des tarifs par palier et du temps de dosage.
-  const ladder=tiers.filter(t=>t.min>1&&t.price>0)
+  const ladder=tiers.filter(t=>!t.market?.out&&t.min>1&&t.price>0)
   const priceFor=count=>Math.min(a.sealed.rate,...ladder.filter(t=>count>=t.min).map(t=>t.price))
   const effort=count=>Math.ceil(count*dose/a.paint.count-1e-10)*a.paint.price+
     Math.ceil(count*6/a.pots.count)*a.pots.price+count*labour

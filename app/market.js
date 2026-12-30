@@ -161,7 +161,7 @@ export async function verifyMarket(body,signature,pubkey,now=Date.now(),purpose=
     const key=await crypto.subtle.importKey('spki',bytes(pubkey),{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
     if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,bytes(signature),body))return null
     const message=JSON.parse(new TextDecoder().decode(body))
-    const allowed=purpose==='series'?['seriesAsset','seriesManifest','seriesCheck']:['context','history','save','signals']
+    const allowed=purpose==='series'?['seriesAsset','seriesManifest','seriesCheck','priceRead','priceWrite']:['context','history','save','signals']
     if(!Number.isSafeInteger(message.time)||Math.abs(message.time-now/1000)>180||!allowed.includes(message.action))return null
     return message
   }catch{return null}

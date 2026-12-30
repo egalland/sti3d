@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v28** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v29** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -8,6 +8,24 @@ Strate 3D réunit les modèles, la file de fabrication, les filaments et le jour
 - **Filaments** représente la X2D, l’AMS et la réserve en 3D. La quantité en réserve se cumule par référence. Chaque bobine garde ses mouvements, son poids et sa position. Les correspondances incertaines restent à vérifier.
 - **Imprimante et journal** rapprochent les relevés locaux et l’historique disponible chez Bambu. Les tâches en cours ou arrêtées ne débitent pas automatiquement le stock. Vérifier les changements manuels et les consommations estimées.
 - **MakerWorld et suivi des coûts** permettent d’importer des modèles, de comparer les besoins en filament et de simuler la rentabilité. Les observations et imports de ventes sont propres à chaque instance.
+
+## Stock virtuel et coffrets à peindre
+
+L’onglet **Fournitures** s’ouvre sur le **Stock virtuel**. Le catalogue privé peut ajouter une illustration à chaque famille de fournitures. Saisir la réserve puis enregistrer. La peinture se compte en millilitres de la teinte la moins fournie.
+
+- Le montant mis en avant compare les prix par unité, hors port. Survoler le symbole des lots, lui donner le focus ou le toucher pour consulter les quantités. Ouvrir la fiche pour voir tous les vendeurs, les prix par lot, les paliers, les dates et l’historique disponible. Une offre écartée pour indisponibilité reste visible.
+- **Besoins du plan** (`?vue=plan#supplies`) regroupe les besoins et déduit les réserves. Les tarifs saisis et les quantités en stock restent indépendants des relevés. **Paniers livrés** conserve le comparatif de l’atelier et ses frais de port. Les articles de présentation des coffrets relèvent du plan des séries.
+- **À produire en série → Coffrets 3D** (`?serie=coffrets#series`) montre les objets debout, le coffret garni et le volume de chaque modèle. Les vues interactives utilisent les STL et les projets 3MF du catalogue privé. Le téléchargement ne commande aucune impression.
+- Choisir le format de présentation commun aux coffrets, puis les palettes prêtes ou les pots à remplir. Les coûts distinguent la boîte de présentation, le ruban, la frisure, la caisse extérieure, les protections et l’envoi au client. Le port fournisseur par défaut inclut la part de livraison du lot de boîtes. Un montant manuel remplace ce total. Vérifier les cotes intérieures, le calage, l’adhérence de la peinture et le poids du colis sur un prototype.
+- Les fêtes ont des dates limites indépendantes. Les anciens kits restent accessibles dans **Essais à plat**. Aucune vente n’est déduite d’une image ou d’une vidéo. Sans comparable admissible, un objectif manuel est nécessaire.
+
+### Relevé des fournitures
+
+Le module `scripts/supply_prices.py` utilise Python 3 et `requests`. Il reçoit les références publiques du catalogue par l’entrée standard. Les requêtes se limitent aux domaines admis et respectent les règles de consultation et les délais de chaque domaine. Le module ne reçoit aucune autorisation du site et ne se connecte pas à un compte marchand.
+
+Les actions signées `priceRead` et `priceWrite` séparent les relevés des préférences. Chaque envoi porte sur les références connues et la date de Paris. Les relevés en double fusionnent. Une page inaccessible ou une variante incertaine laisse la dernière valeur datée en place. L’historique conserve jusqu’à 90 contrôles par référence et affiche jusqu’à 14 prix. Les paliers peuvent être suivis indépendamment. Une référence doit changer d’identifiant si le vendeur, la variante ou la quantité change.
+
+L’exécution quotidienne dépend du poste de veille. Les clés locales, les réglages de planification, les fichiers de fabrication, les images et les données de l’atelier ne sont pas distribués avec le code. Lancer `python -B scripts/test_supply_prices.py` pour contrôler les règles de lecture hors ligne.
 
 ## À produire en série
 
@@ -50,7 +68,7 @@ Les anciens catalogues peuvent omettre l’outillage et les consommables de fixa
 
 ## Comparer les paniers livrés
 
-Dans **Fournitures**, ouvrir **Comparer les paniers**. Cette simulation apparaît si le catalogue privé contient des offres de paniers. Elle fonctionne même avec un plan vide. Les liens `/?panier=atelier#supplies` et `/?panier=serie#supplies` ouvrent directement les deux formats.
+Dans **Fournitures**, ouvrir **Paniers livrés**. Cette simulation apparaît si le catalogue privé contient des offres de paniers. Elle fonctionne même avec un plan vide. Les liens `/?panier=atelier#supplies` et `/?panier=serie#supplies` ouvrent directement les deux formats.
 
 - **Un lot de chaque** choisit un conditionnement par type utile, avec les outils. Les pinceaux inclus dans un lot de godets sont décomptés du besoin. Le calcul utilise de la peinture à répartir, les palettes prêtes restent disponibles dans le plan.
 - **Série de 10** impose de quoi assembler au moins dix porte-clés à un switch, dix paniers à peindre et dix plaques. Le nombre de kits dépend de la première fourniture épuisée. Le coût par pièce exclut l’outillage, le filament, le travail et le transport.

@@ -5,12 +5,13 @@ import {duration,fmt,money,shortDate,weight} from './data'
 import {listingLink} from './etsy.js'
 import {parisDay,validDay} from './market.js'
 import {batch,basket,maxUnits,mixedBatch,pilotBatch,scenarios,stockResult,suggestion} from './seriesPlan.js'
-import {Egg,Palette} from 'lucide-react'
-import {paintOptions,parcelOptions,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
+import {Egg,Palette,Gift} from 'lucide-react'
+import {paintOptions,parcelOptions,isEaster,freight,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
 import {rateLabel,sizeLabel} from './seriesSupplies.js'
 import Field,{AttachmentDose} from './SeriesField.jsx'
 import Supplies from './Supplies.jsx'
 import './series.css'
+import './coffrets.css'
 
 const outside={target:'_blank',rel:'noreferrer noopener'}
 const asset=file=>'/api/series?asset='+file
@@ -52,12 +53,12 @@ function Step({number,title,children}){
 function ProductCard({row,active,select,busy}){
   const {p,lot,amount,estimate}=row
   const label=p.quantity!=null?qty(p.quantity,'prévu'):busy&&!row.manual?'Calcul…':amount?(!p.validated?'1 essai':amount+' à préparer'):
-    estimate==null?'Volume inconnu':!row.gap?'0 à préparer':'À vérifier'
+    estimate==null?(p.forms?weight(p.one.grams)+' · '+duration(p.one.seconds):'Volume inconnu'):!row.gap?'0 à préparer':'À vérifier'
   return <button type="button" className="sr-product" aria-pressed={active} onClick={select}>
     <span className="sr-photo"><img src={asset(p.img)} alt={'Rendu 3D · '+p.name} width="1200" height="840"/>
       {active&&<span className="sr-selected"><Check size={17}/></span>}</span>
     <span className="sr-body">
-      <span className="sr-card-meta">{countText(p)} · {p.qty} par plateau</span>
+      <span className="sr-card-meta">{p.forms?(isEaster(p)?'Pâques':'Saint-Valentin')+' · '+p.pc+' objets':countText(p)} · {p.qty} par plateau</span>
       <strong>{p.name}</strong>
       <span className="sr-result"><Tag tone={amount||p.quantity?'sr-good':''}>{label}</Tag><ChevronRight size={17}/></span>
       <span className="sr-profit"><b className={gainClass(lot.unitNet)}>{costOf(lot,lot.unitNet)}</b> / vente</span>
@@ -141,12 +142,12 @@ function Materials({row,shown,catalog,setPack,plan}){
         <small>{weight(r.grams)} × {money(r.kg)}/kg {r.indicative?'· indicatif':'· bobine'}</small>
         {r.remaining!=null&&<small>{r.estimated?'≈ ':''}{weight(r.remaining)} disponibles sur la bobine</small>}</div>
       <b>{money(r.cost)}</b></div>)}
-      {shown.supply.filter(s=>s.key!=='box').map(s=><div key={s.key}><div><b>{names[s.key]}</b>
+      {shown.supply.filter(s=>!['box','outer'].includes(s.key)).map(s=><div key={s.key}><div><b>{names[s.key]}</b>
         <small>{amountOf(s,s.required)} · {supplyRate(s)} · {amountOf(s,s.stock)} en réserve</small></div><b>{money(s.cost)}</b></div>)}
       {shown.consumables>0&&<div><span>{p.switch?'Colle':'Adhésif'} · {shown.n} × {money(p.consumables)}</span><b>{money(shown.consumables)}</b></div>}
       <div><b>Matériaux consommés</b><strong>{money(shown.materials)}</strong></div>
     </div>
-    {p.kit&&<p>À la vente, ajouter {money(plan.packing.box.rate)} de boîte et {money(plan.kit.protection)} de protection par colis. Ces montants remplacent le forfait d’emballage et sont compris dans le coût complet.</p>}
+    {p.kit&&<p>Le coût complet comprend {money(plan.packing[p.kit==='gift'?'outer':'box'].rate)} de carton et {money(plan.kit.protection)} de protection par colis. Ces montants remplacent le forfait d’emballage.</p>}
     <p className={shown.status==='ok'?'':'sr-warning'}>{shown.reason}</p>
     {shown.supply.length>0&&<>
       <div className="sr-charge"><ShoppingBag size={20}/><div><b>{money(shown.buy)} à avancer en fournitures</b>
@@ -156,11 +157,11 @@ function Materials({row,shown,catalog,setPack,plan}){
       <Disclosure title="Prix d’achat et réserve" extra="Lot ou unité">
         <p>Tarifs relevés le {date(catalog.asOf)}. Renseigne ton stock pour déduire ce que tu as déjà. La disponibilité, la livraison et la compatibilité sont à vérifier.</p>
         {shown.supply.map(s=><div className="sr-offers" key={s.key}><b>{names[s.key]}</b>
-          {catalog.offers[s.key].map(o=><div className="sr-offer" key={o.url}>
+          {catalog.offers[s.key].map(o=><div className="sr-offer" key={o.ref||o.url+o.count}>
             <div><a className="sr-link" href={o.url} {...outside}>{o.name}<ArrowUpRight size={14}/></a>
               <small>{money(o.price)} pour {amountOf(s,o.count)}{s.key==='paint'?', six teintes':o.count>1?' · '+supplyRate({key:s.key,rate:o.price/o.count}):''}</small>
               {o.note&&<small>{o.note}</small>}</div>
-            <button type="button" className="btn" aria-pressed={o.count===s.count&&o.price===s.price} onClick={()=>setPack(s.key,{count:o.count,price:o.price})}>{o.count===s.count&&o.price===s.price?'Retenu':'Simuler'}</button>
+            <button type="button" className="btn" disabled={o.market?.out} aria-pressed={o.count===s.count&&o.price===s.price} onClick={()=>setPack(s.key,{count:o.count,price:o.price})}>{o.market?.out?'Indisponible':o.count===s.count&&o.price===s.price?'Retenu':'Simuler'}</button>
           </div>)}
           <div className="sr-fields sr-three">
             <Field label="Prix du lot" unit="€" value={s.price} onChange={price=>setPack(s.key,{price})}/>
@@ -198,7 +199,7 @@ function Compare({row,plan,change,catalog}){
   const q=chosen?.n??0
   const costs=[
     ['PLA',v=>money(v.filament)],
-    ...one.supply.filter(s=>s.key!=='box').map(s=>[names[s.key],v=>money(v.supply.find(a=>a.key===s.key)?.cost)]),
+    ...one.supply.filter(s=>!['box','outer'].includes(s.key)).map(s=>[names[s.key],v=>money(v.supply.find(a=>a.key===s.key)?.cost)]),
     ...(p.consumables?[[p.switch?'Colle':'Adhésif',v=>money(v.consumables)]]:[]),
     ['Électricité',v=>money(v.power)],['Machine, AMS et entretien',v=>costOf(v,v.equipment)],
     ['Pertes prévues',v=>costOf(v,v.wastage)],['Conception',v=>money(v.design)],
@@ -293,7 +294,7 @@ function Paint({row,plan,catalog,setKit,setPack}){
   const input=(key,label,unit,min,max)=><Field {...{label,unit,min,max}} value={k[key]} onChange={v=>setKit({[key]:v})}/>
   return <section className="sr-panel sr-paint">
     <div className="sr-between"><h3>Peinture et préparation</h3><Tag><Palette size={16}/>6 couleurs</Tag></div>
-    <p>Choix commun aux deux kits. Les marges supposent que le plateau entier est vendu à {money(p.price)} par kit, port compris.</p>
+    <p>Choix commun à tous les kits. Les marges supposent que le plateau entier est vendu à {money(p.price)} par kit, port compris.</p>
     <div className="sr-choice">
       <button aria-pressed={!bulk} onClick={()=>setKit({mode:'sealed'})}>
         <span>Palette prête</span><strong>{money(calc.readyUnit)}</strong><small>6 pots de 3,5 ml</small>
@@ -327,7 +328,7 @@ function Paint({row,plan,catalog,setKit,setPack}){
       <div className="sr-chips">{tiers.map(t=><button key={t.min} aria-pressed={a.sealed.price===t.price&&a.sealed.count===1}
         onClick={()=>setPack('sealed',{price:t.price,count:1})}>{t.min} et + · {money(t.price)}</button>)}</div>
       {['sealed','paint','pots'].map(key=><div key={key} className="sr-offers">
-        {catalog.offers[key].map(o=><a key={o.url} className="sr-link" {...outside} href={o.url}>{o.name} · {money(o.price)} <ArrowUpRight size={14}/></a>)}
+        {catalog.offers[key].map(o=><a key={o.ref||o.url+o.count} className="sr-link" {...outside} href={o.url}>{o.name} · {money(o.price)} <ArrowUpRight size={14}/></a>)}
         <div className="sr-fields sr-three">
           <Field label="Prix du lot" unit="€" value={a[key].price} onChange={price=>setPack(key,{price})}/>
           <Field label={key==='paint'?'ml / teinte':'Unités / lot'} min={1} integer value={a[key].count} onChange={count=>setPack(key,{count})}/>
@@ -338,9 +339,9 @@ function Paint({row,plan,catalog,setKit,setPack}){
     <Disclosure title="Préparer le colis" extra="Protection et frisure">
       <div className="sr-fields sr-pair">
         {input('protection','Protection par colis','€',0,10000)}
-        {input('grass','Frisure par panier','g',0,250)}
+        {p.kit==='gift'?<>{input('crinkle','Frisure par coffret','g',0,250)}{input('ribbon','Ruban par coffret','cm',0,1000)}</>:input('grass','Frisure par panier','g',0,250)}
       </div>
-      <p>La protection couvre le sachet fermé, l’absorbant et la carte à titre indicatif. La frisure concerne uniquement le panier. La boîte postale se règle dans les prix des matériaux.</p>
+      <p>La protection couvre le sachet fermé, l’absorbant et la carte à titre indicatif. Les tarifs du calage et des emballages se règlent dans les fournitures.</p>
     </Disclosure>
     <p className="sr-warning">Avant toute vente, vérifie la tenue sur le PLA et les obligations liées au kit complet et à la peinture. Les coûts d’essai et de conformité restent à chiffrer.</p>
   </section>
@@ -436,7 +437,7 @@ function Social({catalog,easter}){
   </section>
 }
 
-function TrayView({tray,relief=false}){
+function TrayView({tray,relief=false,figure=false}){
   const [state,setState]=useState('loading')
   const element=useRef(null),viewer=useRef(null)
   useEffect(()=>{
@@ -444,17 +445,17 @@ function TrayView({tray,relief=false}){
     async function open(){
       const [response,lib]=await Promise.all([fetch(asset(tray.file),{signal:cancel.signal}),import('./geometry/viewer.js')])
       if(!response.ok)throw Error()
-      const file=new File([await response.blob()],'plateau.3mf')
+      const file=new File([await response.blob()],tray.file.endsWith('.stl')?'figurine.stl':'plateau.3mf')
       if(cancel.signal.aborted)return
       const control=await lib.show3d(element.current,file,tray.parts.map(r=>r.color),{emphasizeRelief:relief})
       if(cancel.signal.aborted){control();return}
       viewer.current=control
-      control.top()
+      if(!figure)control.top()
       setState('loaded')
     }
     open().catch(()=>{if(!cancel.signal.aborted)setState('error')})
     return ()=>{cancel.abort();viewer.current?.();viewer.current=null}
-  },[tray,relief])
+  },[tray,relief,figure])
   return <div className="sr-view">
     <div className="sr-plate" ref={element}/>
     {state==='loaded'?<div className="sr-chips">
@@ -462,9 +463,60 @@ function TrayView({tray,relief=false}){
       <button onClick={()=>viewer.current?.reset()}><RotateCcw size={15}/>Perspective</button>
       <button aria-label="Dézoomer" onClick={()=>viewer.current?.zoom(.8)}><Minus size={16}/></button>
       <button aria-label="Zoomer" onClick={()=>viewer.current?.zoom(1.25)}><Plus size={16}/></button>
-    </div>:<span role="status">{state==='error'?'Aperçu indisponible. Le 3MF reste téléchargeable.':'Ouverture du 3MF…'}</span>}
-    <small>Glisse pour tourner la vue. {relief?'Les reliefs sont éclaircis pour lire les contours. Une seule couleur est imprimée.':'Les pièces sont montrées avant assemblage, hors tour de purge et quincaillerie.'}</small>
+    </div>:<span role="status">{state==='error'?'Aperçu indisponible. Le fichier reste téléchargeable.':'Ouverture du modèle…'}</span>}
+    <small>Glisse pour tourner la vue. {figure?'Formes à taille relative, avant peinture.':relief?'Les reliefs sont éclaircis pour lire les contours. Une seule couleur est imprimée.':'Les pièces sont montrées avant assemblage, hors tour de purge et quincaillerie.'}</small>
   </div>
+}
+
+function GiftView({row,plan,catalog,setKit}){
+  const {p,one,lot}=row
+  const [view,pick]=useState('packed')
+  const form=p.forms.find(f=>f.key===view)
+  const single=useMemo(()=>form?{file:form.file,parts:p.one.parts}:null,[form,p.one.parts])
+  const {crinkle,ribbon,mode,boxMode}=plan.kit
+  const compact=boxMode==='compact',port=freight(catalog,plan.kit)
+  const sets=[['packed','Coffret'],['models','Objets debout'],['rotate','Tourner en 3D']]
+  const wrapping=one.supply.filter(t=>['filler','ribbon','gift','compact','outer'].includes(t.key)).reduce((acc,t)=>acc+t.cost,plan.kit.protection)
+  return <section className="sg" aria-label="Présentation du coffret">
+    <div className="sg-stage">
+      <div className="sr-chips">{sets.map(([id,label])=><button type="button" key={id}
+        aria-pressed={id===view||id==='rotate'&&!!form} onClick={()=>pick(id)}>{label}</button>)}</div>
+      {view==='rotate'||form?<TrayView figure key={view} tray={single||p.one}/>:
+        <img key={view} alt={p.name+(view==='models'?' · objets debout avant peinture':' · simulation avec fenêtre, ruban et calage')}
+          src={asset(view==='packed'?(compact?p.compact:p.packed):p.img)}/>}
+      {form&&<div className="sr-between"><b>{form.name} · {form.mm.map(n=>fmt(n,1)).join(' × ')} mm</b>
+        <DownloadFile file={form.file}>Télécharger le STL</DownloadFile></div>}
+    </div>
+    <div className="sg-content">
+      <div className="sr-between"><Tag><Gift size={16}/> {isEaster(p)?'Pâques':'Saint-Valentin'}</Tag><small>Prototype · tarif à tester</small></div>
+      <h3>{p.pc} objets à peindre</h3>
+      <p>Choisis un objet pour le faire tourner et voir ses dimensions.</p>
+      <div className="sr-chips sg-forms">
+        {p.forms.map(f=><button type="button" key={f.key} aria-pressed={view===f.key} onClick={()=>pick(f.key)}>
+          <Box size={15}/>{f.name}</button>)}
+      </div>
+      <div className="sg-prices">
+        <Metric label="Prix livré visé">{money(p.price)}</Metric>
+        <Metric label="Coût à l’unité">{costOf(one,one.cost)}</Metric>
+        <Metric label="Marge à l’unité" accent={gainClass(one.net)}>{costOf(one,one.net)}</Metric>
+        <Metric label="Marge du plateau" accent={gainClass(lot.net)}>{costOf(lot,lot.net)}</Metric>
+      </div>
+      <div className="sg-facts">
+        <div><b>1 coffret</b><span>{weight(one.grams)} · {duration(one.seconds)}</span></div>
+        <div><b>{p.qty} coffrets par plateau</b><span>{weight(lot.grams)} · {duration(lot.seconds)}</span></div>
+        <div><b>Emballages par envoi</b><span>{money(wrapping)}</span></div>
+      </div>
+      {p.compact&&<div className="sr-chips sg-forms" aria-label="Format commun aux coffrets">
+        <button type="button" aria-pressed={compact} onClick={()=>{setKit({boxMode:'compact'});pick('packed')}}>Rectangle · 20,3 × 15,2 cm</button>
+        <button type="button" aria-pressed={!compact} onClick={()=>{setKit({boxMode:'gift'});pick('packed')}}>Carré · 20 × 20 cm</button>
+      </div>}
+      <p>6 couleurs {mode==='bulk'?'à doser':'en palette'}, 1 pinceau court et 1 boîte à fenêtre de {compact?'20,3 × 15,2':'20 × 20'} × 5 cm. Prévoir {fmt(crinkle)} g de frisure, {fmt(ribbon)} cm de satin et un carton extérieur de 25 × 25 × 10 cm.</p>
+      {port&&<small>Format commun aux quatre coffrets. <a className="sr-link" {...outside} href={port.url}>Port des boîtes <ArrowUpRight size={13}/></a> estimé à {money(port.fee)} pour {port.count} boîtes, soit {money(port.each)} par coffret. Pris en compte dans le port fournisseur par défaut. Un montant saisi le remplace.</small>}
+      <small>Rendu des fichiers d’impression. Essayer le calage, la peinture et la fermeture du colis, puis le peser pour ajuster les frais de port. Les marges supposent toutes les pièces vendues.</small>
+      <div className="sr-links"><DownloadFile file={p.one.file}>Essai · 1 coffret</DownloadFile>
+        <DownloadFile file={p.lot.file}>Plateau · {p.qty} coffrets</DownloadFile></div>
+    </div>
+  </section>
 }
 
 function Downloads({row,catalog}){
@@ -477,13 +529,14 @@ function Downloads({row,catalog}){
     <div className="sr-chips">
       {variants.map(({label,tray})=><button key={tray.file} aria-pressed={preview===tray.file} onClick={()=>view(preview===tray.file?'':tray.file)}><Box size={16}/>{label} en 3D</button>)}
     </div>
-    {active&&<TrayView key={active.tray.file} tray={active.tray} relief={!!p.kit}/>}
+    {active&&<TrayView key={active.tray.file} tray={active.tray} relief={!!p.kit&&!p.forms} figure={!!p.forms}/>}
     <p>{p.dims} · {p.how}</p>
     <div className="sr-links"><DownloadFile file={p.one.file}>1 {p.unit} · 3MF</DownloadFile>
       <DownloadFile file={p.lot.file}>Plateau × {p.qty} · 3MF</DownloadFile>
+      {chosen?.partial&&<DownloadFile file={chosen.partial.file}>Plateau × {chosen.remainder} · 3MF</DownloadFile>}
       {p.switch>0&&catalog.gauge&&<DownloadFile file={catalog.gauge}>Calibre MX · STL</DownloadFile>}</div>
     {p.kit&&<Disclosure title="Formes individuelles" extra="STL">
-      <div className="sr-links">{catalog.easter.forms.slice(0,p.pc).map(x=><DownloadFile key={x.key} file={x.file}>{x.name} · STL</DownloadFile>)}</div>
+      <div className="sr-links">{(p.forms||catalog.easter.forms.slice(0,p.pc)).map(x=><DownloadFile key={x.key} file={x.file}>{x.name} · STL</DownloadFile>)}</div>
     </Disclosure>}
     {p.kit&&p.cardSheet&&<div className="sr-charge"><Palette size={20}/><div>
       <DownloadFile file={p.cardSheet}>Cartes à colorier · PDF A4</DownloadFile>
@@ -549,7 +602,12 @@ function Workshop({db,source,refresh,supplies}){
   const {catalog,revision}=source
   const [stored,remember]=useState(source.prefs),[prefs,edit]=useState(source.prefs),[etag,tag]=useState(source.etag)
   const [feedback,report]=useState(''),[saving,saveBusy]=useState(false)
-  const [filter,setFilter]=useState(()=>catalog.easter&&new URLSearchParams(location.search).get('serie')==='paques'?'easter':'season')
+  const gifts=catalog.products.some(p=>p.kit==='gift')
+  const [filter,setFilter]=useState(()=>{
+    const f=new URLSearchParams(location.search).get('serie')
+    if(gifts&&f==='coffrets')return 'gifts'
+    return catalog.easter&&f==='paques'?'easter':'season'
+  })
   const [selected,select]=useState(null),[options,configure]=useState(false)
   const [evidence,read]=useState(null),[failure,warn]=useState(''),[reload,update]=useState(0)
   const detail=useRef(null),summary=useRef(null),toolbar=useRef(null),social=useRef(null),downloads=useRef(null)
@@ -579,15 +637,18 @@ function Workshop({db,source,refresh,supplies}){
     const active=rows.filter(x=>x.chosen)
     return {rows,totals:basket(plan,active.map(x=>x.chosen)),active}
   },[plan,evidence,today,catalog])
-  const visible=rows.filter(({p})=>filter==='switch'?p.switch>0:filter==='easter'?!!p.kit:filter==='season'?p.seasonal&&!p.kit:true)
+  const visible=rows.filter(({p})=>filter==='gifts'?p.kit==='gift':filter==='switch'?p.switch>0:
+    filter==='flat'?p.kit&&p.kit!=='gift':filter==='easter'?isEaster(p)&&(!gifts||p.kit==='gift'):
+    filter==='season'?p.seasonal&&!isEaster(p):true)
   const row=visible.find(x=>x.p.key===selected)||visible[0]
-  const easter=!!row?.p.kit,period=easter?catalog.easter:catalog
+  const kit=!!row?.p.kit,gift=row?.p.kit==='gift',easter=!!row&&isEaster(row.p),period=easter?catalog.easter:catalog
   const setPack=(k,values)=>set(['packing',k],values)
   function family(id){
     setFilter(id)
     if(catalog.easter){
       const url=new URL(location.href)
       if(id==='easter')url.searchParams.set('serie','paques')
+      else if(id==='gifts')url.searchParams.set('serie','coffrets')
       else url.searchParams.delete('serie')
       history.replaceState(history.state,'',url)
     }
@@ -608,7 +669,9 @@ function Workshop({db,source,refresh,supplies}){
     }catch(e){report(e.message)}
     finally{saveBusy(false)}
   }
-  const filters=[['season',catalog.label,Heart],...(catalog.easter?[['easter',catalog.easter.label,Egg]]:[]),['switch','Switchs',Keyboard],['all','Tout',Boxes]]
+  const filters=[['season',catalog.label,Heart],...(gifts?[['gifts','Coffrets 3D',Gift]]:[]),
+    ...(catalog.easter?[['easter',catalog.easter.label,Egg]]:[]),['switch','Switchs',Keyboard],
+    ...(gifts?[['flat','Essais à plat',Layers3]]:[]),['all','Tout',Boxes]]
   const {settings}=plan
   return <div className="sr">
     {supplies?<Supplies {...{plan,catalog,totals,active,busy,failure,setPack}} setKit={v=>set(['kit'],v)} change={(k,v)=>set(['products',k],v)}/>:<>
@@ -624,15 +687,15 @@ function Workshop({db,source,refresh,supplies}){
     {options&&<Settings plan={plan} catalog={catalog} easter={easter} setGlobals={values=>set(['settings'],values)}/>}
     <div className="sr-strip">
       <div><b>{period.label} {easter?date(period.event):period.event.slice(0,4)} · ventes jusqu’au {displayDate(easter?settings.easterCutoff:settings.cutoff)}</b>
-        <span>{easter?'Kits à peindre · '+(plan.kit.mode==='sealed'?'palettes prêtes':'bidons'):percent(settings.share)+' des ventes d’une fiche comparable'} · {percent(settings.coverage)} à préparer</span></div>
+        <span>{kit?'Kits à peindre · '+(plan.kit.mode==='sealed'?'palettes prêtes':'bidons'):percent(settings.share)+' des ventes d’une fiche comparable'} · {percent(settings.coverage)} à préparer</span></div>
       <button className="sr-link" disabled={busy} onClick={()=>{warn('');read(null);update(reload+1)}}><RefreshCw size={15} className={busy?'spin':''}/>{busy?'Calcul Etsy…':evidence?.latest?'Etsy · '+date(evidence.latest):'Relire Etsy'}</button>
     </div>
     {failure&&<div className="warning" role="alert">Veille indisponible. {failure} Les quantités automatiques sont suspendues.</div>}
     {!plan.complete&&<div role="alert" className="warning">Coût machine à renseigner dans <a href="#profit">Coûts et rentabilité</a>. Les marges sont suspendues.</div>}
-    <div className={'sr-cards'+(filter==='easter'?' sr-spring':'')}>{visible.map(r=><ProductCard key={r.p.key} row={r} busy={busy} active={r.p.key===row.p.key} select={()=>{
+    <div className={'sr-cards'+(filter==='flat'||filter==='easter'&&!gifts?' sr-spring':filter==='gifts'?' sr-gifts':'')}>{visible.map(r=><ProductCard key={r.p.key} row={r} busy={busy} active={r.p.key===row.p.key} select={()=>{
       select(r.p.key);requestAnimationFrame(()=>go(detail))
     }}/>)}
-      {filter==='easter'&&<article className="sr-paper">
+      {(filter==='flat'||filter==='easter'&&!gifts)&&<article className="sr-paper">
         <img src={asset(period.img)} width="1200" height="840" alt="Simulation du panier kraft avec les quatre formes à peindre"/>
         <div><small>À découper dans du kraft A4</small><h3>Le panier à monter</h3>
           <p>Une anse rapportée, quatre languettes et un fond de 158 × 100 mm.</p>
@@ -640,7 +703,7 @@ function Workshop({db,source,refresh,supplies}){
       </article>}
     </div>
     <p className="sr-caption">Aperçus 3D de modèles sans personnalisation. Marges estimées par vente si tout le plateau est vendu, après frais et temps de travail, avant fiscalité.</p>
-    {easter&&catalog.offers.paint.length>1&&<section className="sr-bundles" aria-label="Lots de fournitures">
+    {kit&&!gift&&catalog.offers.paint.length>1&&<section className="sr-bundles" aria-label="Lots de fournitures">
       <div><b>Fournitures des deux kits</b><small>Changer les conditionnements et leurs prix, en gardant les réserves et le choix de peinture.</small></div>
       <div className="sr-chips">{['Grands lots','Petits lots'].map((title,i)=>{
         const preset=supplyPreset(catalog,i)
@@ -651,9 +714,10 @@ function Workshop({db,source,refresh,supplies}){
     {row?<section className="sr-detail" ref={detail} tabIndex={-1}>
       <Step number="01" title={row.p.name}><div className="sr-links"><button className="sr-link" onClick={()=>go(downloads)}><Box size={16}/>Plateaux 3D</button><button className="sr-link" onClick={()=>go(toolbar)}>Voir les modèles ↑</button></div></Step>
       <p className="sr-note">{row.p.note}</p>
+      {gift&&<GiftView key={'gift-'+row.p.key} row={row} plan={plan} catalog={catalog} setKit={v=>set(['kit'],v)}/>}
       <div className="sr-columns" key={row.p.key}>
         <div className="sr-stack">
-          {easter&&<Paint {...{row,plan,catalog,setPack}} setKit={v=>set(['kit'],v)}/>}
+          {kit&&<Paint {...{row,plan,catalog,setPack}} setKit={v=>set(['kit'],v)}/>}
           <Demand {...{row,settings,change,evidence,busy}}/>
           <Materials {...{row,plan,catalog,setPack}} shown={row.chosen||row.one}/>
           <div className="sr-anchor" tabIndex={-1} ref={downloads}><Downloads {...{row,catalog}}/></div>
@@ -661,15 +725,15 @@ function Workshop({db,source,refresh,supplies}){
         <div className="sr-stack">
           <Compare {...{row,plan,change,catalog}}/>
           <Risk {...{row,plan}}/>
-          {easter&&<Pilot {...{catalog,plan}}/>}
-          {easter&&<EasterGuide catalog={catalog}/>}
+          {easter&&!gift&&<Pilot {...{catalog,plan}}/>}
+          {easter&&!gift&&<EasterGuide catalog={catalog}/>}
           {catalog.instagram.length>0&&<div className="sr-anchor" tabIndex={-1} ref={social}><Social catalog={catalog} easter={easter}/></div>}
         </div>
       </div>
     </section>:<p>Aucun modèle dans cette famille.</p>}
     <div className="sr-stack sr-bottom" ref={summary} tabIndex={-1}>
       <Overview {...{totals,active,plan}}/>
-      <Mixes key={String(easter)} {...{catalog,plan,easter}}/>
+      {!gift&&<Mixes key={String(easter)} {...{catalog,plan,easter}}/>}
       <div className="sr-between"><a className="sr-link" href="#etsy">Veille Etsy <ArrowUpRight size={15}/></a>
         <button className="sr-link" onClick={()=>go(toolbar)}>Retour aux modèles ↑</button></div>
     </div>

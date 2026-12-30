@@ -20,7 +20,7 @@ export function basketNeeds(basis,units){
 function choices(data,options){
   const {units,paper,volume,brush}=options
   const need=basketNeeds(data.basis,units)
-  const rows=(key,n=need[key])=>data.offers.filter(o=>o.key===key&&o.count+1e-8>=n&&
+  const rows=(key,n=need[key])=>data.offers.filter(o=>!o.market?.out&&o.key===key&&o.count+1e-8>=n&&
     (key!=='paint'||o.count>=volume)&&(key!=='card'||o.paper===paper)&&
     (key!=='brush'||brush!=='short'||o.short))
   return basketKeys.filter(k=>k!=='brush').map(k=>rows(k).flatMap(o=>{

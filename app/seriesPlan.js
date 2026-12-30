@@ -2,7 +2,7 @@ import {availableStock} from './market.js'
 import {filamentPlan} from './filamentPlan.js'
 import {fallbackCosts,readCosts} from './profit.js'
 import {forecast} from './seriesDemand.js'
-import {kitOptions,kitParts,kitNeed,requirement,supplyKeys,parcelOptions,supplyPreset,optionalParts} from './seriesKits.js'
+import {freight,kitOptions,kitParts,kitNeed,requirement,supplyKeys,parcelOptions,supplyPreset,optionalParts} from './seriesKits.js'
 
 const sum=(values,fn)=>values.reduce((n,value)=>n+fn(value),0)
 const mass=g=>Math.round(g*1e6)/1e6
@@ -28,6 +28,10 @@ export function scenarios(catalog,db,prefs={}){
   return {settings,packing,kit,inventory:availableStock(db),base,complete:!read.error&&base.machine!=null,
     products:catalog.products.map(p=>{
       const current={...p,stock:0,validated:false,...prefs.products?.[p.key]}
+      if(p.kit==='gift'&&prefs.products?.[p.key]?.inbound==null){
+        const port=freight(catalog,kit)
+        if(port)current.inbound=Math.round((p.inbound+port.each)*100+1e-8)/100
+      }
       // Un ancien forfait personnalisé reste prioritaire jusqu’au choix du prix au lot.
       if(p.attachment){
         const manual=prefs.products?.[p.key]?.consumables
@@ -126,7 +130,7 @@ function trayPrice(plan,rows,trays){
     return kitNeed(plan.kit,p)[k]||0
   }))]))
   const supply=shopping(packing,needs)
-  const hardware=sum(supply,o=>o.key==='box'?0:o.cost)
+  const hardware=sum(supply,o=>['box','outer'].includes(o.key)?0:o.cost)
   const consumables=total(p=>p.consumables),inbound=total(p=>p.inbound),design=total(p=>p.design)
   const materials=filament+hardware+consumables
   const wastage=(filament+power+equipment)*s.loss/(100-s.loss)
@@ -135,7 +139,7 @@ function trayPrice(plan,rows,trays){
   const upfront=materials+power+equipment+wastage+inbound+design+assembly*s.labour/60
   const shipping=total(p=>p.ship),revenue=total(p=>p.price)
   // Sur un kit, la boîte et les protections se substituent au forfait de l’atelier.
-  const fees=revenue*s.fee/100+s.fixed*n,pack=total(p=>p.kit?packing.box.rate+plan.kit.protection:s.pack)
+  const fees=revenue*s.fee/100+s.fixed*n,pack=total(p=>p.kit?packing[p.kit==='gift'?'outer':'box'].rate+plan.kit.protection:s.pack)
   const distribution=shipping+fees+pack+wrap*s.labour/60
   const cost=upfront+distribution,net=revenue-cost
   const spread=(revenue-distribution)/n

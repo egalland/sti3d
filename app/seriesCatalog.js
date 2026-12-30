@@ -2,6 +2,7 @@ import {validDay} from './market.js'
 import {parts,maxUnits,pricedKeys} from './seriesPlan.js'
 import {attachments,isTool,unitFor} from './seriesKits.js'
 import {basketKeys} from './seriesBaskets.js'
+import {priceTargets} from './seriesPrices.js'
 
 const check=(condition,error='Données de série invalides.')=>{if(!condition)throw Error(error)}
 const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
@@ -64,6 +65,16 @@ export function catalogAssets(catalog){
   check(list(catalog.products,50)&&list(catalog.mixes,20,0)&&list(catalog.instagram,20,0))
   const ids=new Set()
   const season=catalog.easter
+  if(catalog.boxFreight){
+    for(const k of ['gift','compact']){
+      const q=catalog.boxFreight[k]
+      check(object(q)&&money(q.fee)&&integer(q.count,10000,1)&&link(q.url))
+    }
+  }
+  if(catalog.inventory){
+    record(catalog.inventory.atlas,'fournitures','webp')
+    record(catalog.inventory.extra,'emballages','webp')
+  }
   if(season){
     check(text(season.label,48)&&validDay(season.event)&&validDay(season.cutoff)&&season.cutoff<=season.event)
     record(season.pattern,'panier-de-paques-a4','pdf')
@@ -87,8 +98,19 @@ export function catalogAssets(catalog){
     check(list(p.refs,25,0)&&new Set(p.refs.map(r=>r.id)).size===p.refs.length)
     for(const r of p.refs)check(typeof r.id==='string'&&/^[1-9]\d{0,19}$/.test(r.id)&&text(r.label)&&typeof r.indirect==='boolean')
     if(p.kit!=null){
-      check(season&&['duo','basket'].includes(p.kit)&&p.seasonal&&integer(p.parcel,season.post.at(-1).max,1))
-      check(p.pc<=season.forms.length&&!p.switch&&!p.ring)
+      check(season&&['duo','basket','gift'].includes(p.kit)&&p.seasonal&&integer(p.parcel,season.post.at(-1).max,1))
+      check(!p.switch&&!p.ring)
+      if(p.kit==='gift'){
+        check(['easter','valentine'].includes(p.occasion)&&list(p.forms,8)&&p.pc===p.forms.length&&
+          ['gift','ribbon','outer'].every(k=>Object.hasOwn(catalog.offers,k)))
+        check(new Set(p.forms.map(x=>x.key)).size===p.pc)
+        for(const x of p.forms){
+          check(key(x.key)&&text(x.name,48)&&list(x.mm,3,3)&&x.mm.every(n=>money(n,250)&&n>0))
+          record(x.file,x.key,'stl')
+        }
+        record(p.packed,p.key+'-coffret','webp')
+        if(catalog.offers.compact)record(p.compact,p.key+'-rectangle','webp')
+      }else check(p.pc<=season.forms.length)
       if(p.cardSheet)record(p.cardSheet,p.key+'-cartes-a4','pdf')
     }
     record(p.img,p.key,'webp')
@@ -126,6 +148,7 @@ export function catalogAssets(catalog){
     for(const d of catalog.delivery)check(text(d.name,90)&&text(d.condition,140)&&money(d.price)&&link(d.url))
   }
   if(catalog.baskets!=null)checkBaskets(catalog.baskets)
+  priceTargets(catalog)
   return files
 }
 
@@ -134,7 +157,9 @@ export function validatePrefs(prefs,catalog){
   check(object(prefs)&&Object.keys(prefs).every(k=>['settings','products','packing'].includes(k)||k==='kit'&&!!catalog.easter))
   if(prefs.kit!==undefined)picks(prefs.kit,{
     mode:v=>['sealed','bulk'].includes(v),dose:n=>money(n,3)&&n>=.1,extra:n=>money(n,100),
-    minutes:n=>money(n,180),grass:n=>money(n,250),protection:amount
+    minutes:n=>money(n,180),grass:n=>money(n,250),protection:amount,
+    crinkle:n=>money(n,250),ribbon:n=>money(n,1000),
+    boxMode:v=>['gift','compact'].includes(v)&&Object.hasOwn(catalog.offers,v)
   })
   picks(prefs.settings||{},{
     easterCutoff:d=>!!catalog.easter&&validDay(d)&&d<=catalog.easter.event&&Date.parse(catalog.easter.event)-Date.parse(d)<=365*86400000,
@@ -165,7 +190,7 @@ export function validatePrefs(prefs,catalog){
 // A signed upload can create content-addressed objects only. Published catalogues
 // are replaced atomically once all of their referenced objects exist.
 export async function uploadAsset(bucket,{name,content}){
-  check(validAsset(name)&&typeof content==='string'&&content.length<=1250000)
+  check(validAsset(name)&&typeof content==='string'&&content.length<=(name.endsWith('.3mf')?4300000:1250000))
   const data=Uint8Array.from(atob(content),ch=>ch.charCodeAt(0))
   const starts=(pos,s)=>[...s].every((c,i)=>data[pos+i]===c.charCodeAt(0))
   check(name.endsWith('.pdf')?starts(0,'%PDF-'):name.endsWith('.3mf')?starts(0,'PK\u0003\u0004'):name.endsWith('.webp')?

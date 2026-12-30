@@ -1,5 +1,6 @@
 import {parisDay,validDay} from './market.js'
 import {follow} from './marketView.js'
+import {isEaster} from './seriesKits.js'
 
 const day=86400000
 const elapsed=(end,start)=>(Date.parse(end)-Date.parse(start))/day
@@ -57,7 +58,7 @@ export function benchmark(product,evidence){
 
 export function forecast(product,evidence,settings,choice,today=parisDay()){
   const bench=benchmark(product,evidence)
-  const cutoff=product.kit?settings.easterCutoff:settings.cutoff
+  const cutoff=isEaster(product)?settings.easterCutoff:settings.cutoff
   const days=product.seasonal?Math.max(0,1+elapsed(cutoff,today)):30
   const manual=choice.target!=null
   const estimate=manual?choice.target:bench.units==null?null:bench.units*days/30*settings.share/100
