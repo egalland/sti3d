@@ -12,6 +12,8 @@
 .pc-tools [data-tag=stock],.pc-dialog [data-tag=stock]{--hue:#418ae1}
 .pc-tools [data-tag=vente],.pc-dialog [data-tag=vente]{--hue:#fa9036}
 .pc-tools [data-tag=vendu],.pc-dialog [data-tag=vendu]{--hue:#34a37e}
+.pc-tools [data-tag=test],.pc-dialog [data-tag=test]{--hue:#d5ac12}
+.pc-tools [data-tag=don],.pc-dialog [data-tag=don]{--hue:#df598d}
 .studio-page .pc-tools [data-tag]:not([data-tag=""]),.pc-dialog .pc-tag:not([data-tag=""]){background-color:color-mix(in srgb,var(--hue) 16%,var(--paper));border-color:color-mix(in srgb,var(--hue) 43%,var(--paper));color:color-mix(in srgb,var(--hue) 30%,var(--ink))}
 .pc-dialog{margin:auto;padding:0;border:1px solid var(--line);border-radius:21px;width:min(35rem,95vw);max-width:95vw;max-height:92dvh;background:var(--paper);color:var(--ink);box-shadow:0 12px 64px #16233433}
 .pc-dialog::backdrop{background:#121a2490;backdrop-filter:blur(3px)}

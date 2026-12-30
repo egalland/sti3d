@@ -55,9 +55,23 @@ test("Une quantité manuelle ne multiplie pas les maillages",()=>{
   assert.equal(scene(manual).pieces.filter(p=>p.mesh).length,3);
   assert.equal(scene(manual).pieces.filter(p=>!p.mesh&&p.shared).length,1);
 });
+test("Test et Don filtrent les plateaux, pièces séparées et groupes après sauvegarde",async()=>{
+  for(const tag of ["test","don"]){
+    for(const [initial,count] of [[db,1],[split,1],[grouped,2]]){
+      const item=book(initial).items.find(i=>initial===split?i.members[0].index===0:initial!==grouped||i.group);
+      const changed=updateBook(initial,v=>editItem(v,item,{tag}));
+      const file=await exportBackup({...changed,journal:[]},{read:()=>{throw Error()}});
+      const restored=await importBackup(file,{write:()=>{throw Error()}});
+      assert.equal(book(restored).items.find(i=>i.id===item.id).tag,tag);
+      assert.equal(scene(restored,tag).pieces.length,1);
+      assert.equal(scene(restored,tag).pieces[0].components??1,count);
+      assert.equal(scene(restored,tag==="test"?"don":"test").pieces.length,0);
+    }
+  }
+});
 test("La validation interdit les tags inconnus, indices absents et membres répétés",()=>{
   assert.doesNotThrow(()=>checkBook(grouped.pieceBook));
-  for(const change of [v=>v.groups[0].tag="test",v=>v.groups[0].refs.push(["studio:job0",22]),
+  for(const change of [v=>v.groups[0].tag="inconnu",v=>v.groups[0].refs.push(["studio:job0",22]),
     v=>v.groups[0].refs.push(["studio:job0",0]),v=>v.plates["studio:job0"].parts.pop(),
     v=>v.groups[0].name="",v=>v.groups[0].refs.push(["studio:job0",null])]){
     assert.throws(()=>updateBook(grouped,change));
