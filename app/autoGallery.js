@@ -6,7 +6,7 @@ const title=name=>String(name||"").normalize("NFKC").toLowerCase().trim().replac
 const samePlate=(r,v)=>!r.plate||!v.plate||Number(r.plate)===Number(v.plate);
 
 export function validCapture(c){
-  return !!c&&typeof c==="object"&&!Array.isArray(c)&&token(c.job)&&token(c.ref)&&positive(c.time)&&
+  return !!c&&typeof c==="object"&&!Array.isArray(c)&&(c.converter==null||c.converter===2)&&token(c.job)&&token(c.ref)&&positive(c.time)&&
     (c.end===0||positive(c.end)&&c.end>=c.time-30)&&
     typeof c.plate==="string"&&/^(?:[1-9]\d{0,2})?$/.test(c.plate)&&
     typeof c.name==="string"&&!!c.name.trim()&&c.name.length<=220&&!/[\x00-\x1f/\\]/.test(c.name);
@@ -33,7 +33,8 @@ export function capturePlan(db,c){
   if(!(begins(r)<=90||matches.length&&c.end&&ends(r)<=60))return {state:"wait"};
   const key=r.origin+":"+r.id;
   if(db.galleryFiles?.[key])return {state:"manual"};
-  if(db.galleryAuto?.[key])return {state:"done"};
+  const old=db.galleryAuto?.[key];
+  if(old&&!(old.converter==null&&c.converter===2))return {state:"done"};
   return {state:"need",key};
 }
 
@@ -59,6 +60,8 @@ export async function inspectCapture(file){
 export function attachCapture(db,c,file){
   const plan=capturePlan(db,c);
   if(plan.state!=="need")return plan.state;
-  db.galleryAuto={...db.galleryAuto,[plan.key]:file};
+  const prior=db.galleryAuto?.[plan.key];
+  if(prior?.source==="project"&&file.source!=="project")return "done";
+  db.galleryAuto={...db.galleryAuto,[plan.key]:c.converter===2?{...file,converter:2}:file};
   return "saved";
 }

@@ -431,14 +431,27 @@ def _stl(path):
     return [("1",0,[(vertices.astype(np.float64),remap.reshape(-1,3).astype(np.int32),None)])]
 
 
-def load_objects(path, plate=1):
+def load_objects(path, plate=1, *, sliced_palette=None):
     """Keep distinct build instances and their separately coloured submeshes."""
     path=check_input(path,plate)
     if path.suffix.casefold()==".stl":
         return _stl(path) if plate==1 else []
     _check(path.suffix.casefold()==".3mf")
     with ZipFile(path) as z:
-        return _Project(z).load(plate)
+        project=_Project(z)
+        if sliced_palette is not None:
+            # The slicer may have remapped filament slots after opening the project.
+            with ZipFile(check_input(sliced_palette,plate)) as sliced:
+                name="Metadata/project_settings.config"
+                if name in sliced.namelist() and sliced.getinfo(name).file_size<=4*MIB:
+                    cfg=json.loads(sliced.read(name).decode("utf-8-sig"))
+                    actual=cfg.get("filament_colour")
+                    if isinstance(actual,list) and 0<len(actual)<=64:
+                        for index,colour in enumerate(actual,1):
+                            value=_colour(colour)
+                            if value:
+                                project.palette[index]=value
+        return project.load(plate)
 
 
 def load_parts(path, plate=1):

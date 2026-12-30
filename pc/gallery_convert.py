@@ -114,6 +114,9 @@ def _validate(objects):
 
 def _budgets(objects):
     """Keep the original small-detail allowance and cap the whole plate."""
+    sizes = [len(f) for _,_,group in objects for _,f,_ in group]
+    if sum(sizes)<=min(50000,MAX_TRIANGLES):
+        return iter(sizes)
     limit = max(2200, int(17200/(len(objects)**.75)))
     desired = []
     for _, _, group in objects:
@@ -130,7 +133,9 @@ def _budgets(objects):
 
 
 def _optimize(v,f,target):
+    v,f = mesh._compact(v,f)
     if len(f)>target:
+        original = v,f
         low, high = v.min(axis=0), v.max(axis=0)
         # The simplifier uses a native workspace. Pass private contiguous arrays.
         v,f = fast_simplification.simplify(np.array(v,dtype=np.float64,order="C"),
@@ -139,7 +144,11 @@ def _optimize(v,f,target):
         _check(len(f)>0 and len(v)>0 and np.isfinite(v).all() and f.min()>=0 and f.max()<len(v))
         v = np.clip(v,low,high)
         span = np.ptp(v,axis=0)
-        _check(np.all((span>1e-8) | (high-low<=1e-8)))
+        # A flat painted patch can vanish entirely when a disconnected curved
+        # component consumes the triangle budget. Never stretch what survived.
+        loss = np.maximum(high-v.max(axis=0),v.min(axis=0)-low)
+        if np.any(loss>np.minimum(1.,(high-low)*.02+1e-6)) or np.any((span<=1e-8)&(high-low>1e-8)):
+            return original
         v = (v-v.min(axis=0))*(high-low)/np.maximum(span,1e-8)+low
     # Strip unused points, including unrelated points in imported colour groups.
     used, remap = np.unique(f.ravel(), return_inverse=True)
@@ -153,7 +162,7 @@ def _add(z, name, data, method):
     z.writestr(info, data, compress_type=method, compresslevel=5 if method else None)
 
 
-def convert(path, plate=1, sliced=False):
+def convert(path, plate=1, sliced=False, *, sliced_palette=None):
     """Return a ZIP in memory or raise if a safe and complete result is unavailable."""
     _check(type(sliced) is bool)
     if sliced:
@@ -165,7 +174,7 @@ def convert(path, plate=1, sliced=False):
         _check(path.suffix.casefold() in {".3mf",".gcode"})
         objects = gallery_paths.load_objects(path,plate)
     else:
-        objects = mesh.load_objects(path,plate)
+        objects = mesh.load_objects(path,plate,sliced_palette=sliced_palette)
     _validate(objects)
     targets = _budgets(objects)
     names = [f"{i+1}.glb" for i in range(len(objects))]
@@ -190,10 +199,10 @@ def convert(path, plate=1, sliced=False):
 
 
 def main(argv):
-    if len(argv)!=4 or argv[2] not in ("project","paths") or not re.fullmatch(r"[1-9]\d{0,2}",argv[1]):
+    if len(argv) not in (4,5) or argv[2] not in ("project","paths") or not re.fullmatch(r"[1-9]\d{0,2}",argv[1]):
         return 2
     try:
-        data = convert(argv[0],int(argv[1]),argv[2]=="paths")
+        data = convert(argv[0],int(argv[1]),argv[2]=="paths",sliced_palette=argv[4] if len(argv)==5 else None)
         with Path(argv[3]).open("xb") as out:
             out.write(data)
         return 0

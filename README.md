@@ -1,8 +1,10 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v36** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v37** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Import automatique des nouvelles impressions
+
+Les plateaux multicolores conservent les surfaces planes et les détails peints. Quand la palette du tranchage est disponible, elle prime sur celle du projet. Une ancienne capture automatique peut être corrigée une fois au prochain passage du relais, sans doubler la pièce ni écraser un fichier associé à la main.
 
 Une fois le relais 3D installé, chaque réussite X2D reconnue peut rejoindre la galerie sans import manuel, même sans timelapse. Le PC récupère le tranchage en lecture seule sur la machine ou dans le cache d’envoi de Bambu Studio. Il vérifie le numéro du plateau, l’identité et les horaires du tirage avant de l’associer au journal. Le relais privilégie un projet 3MF local reconnu et reconstitue sinon une forme approchée à partir des trajectoires déposées. Chaque objet identifié se déplace séparément. Les détails, couleurs et contours reconstruits peuvent différer de la pièce physique.
 

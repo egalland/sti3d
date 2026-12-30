@@ -120,6 +120,19 @@ test("La capture d’un plateau s’affiche une fois, même sans vidéo, et suit
   assert.throws(()=>validate({...db,galleryAuto:{a:{...file,count:0}}}));
   assert.throws(()=>validate({...db,galleryAuto:{a:{...file,source:"autre"}}}));
 });
+test("Une conversion corrigée remplace une seule fois la capture initiale, sans doubler la pièce",()=>{
+  const db={...empty(),journal:[observed]};
+  const v2={...captured,converter:2};
+  const key="lan:identifiant";
+  assert.equal(attachCapture(db,captured,{source:"project",hash:"old"}),"saved");
+  assert.equal(attachCapture(db,v2,{source:"paths",hash:"less"}),"done");
+  assert.equal(db.galleryAuto[key].hash,"old");
+  assert.equal(attachCapture(db,v2,{source:"project",hash:"fixed"}),"saved");
+  assert.equal(attachCapture(db,v2,{source:"project",hash:"repeat"}),"done");
+  assert.deepEqual(Object.keys(db.galleryAuto),[key]);
+  assert.equal(db.galleryAuto[key].hash,"fixed");
+  assert.equal(printList(db).length,1);
+});
 test("Une archive automatique ne peut introduire d’autres fichiers ou changer la liste des tâches",async()=>{
   for(const pieces of [["../1.glb"],["2.glb"],[],["1.glb","1.glb"]]){
     const zipData=zip({"index.json":JSON.stringify({version:1,source:"paths",pieces}),"1.glb":glb()});

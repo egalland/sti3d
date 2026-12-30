@@ -51,7 +51,8 @@ export async function PUT(req){
       sha256:hash,onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:file.type}
     });
   }catch{return bad()}
-  if(attachCapture(db,item,file)!=="saved")return json({state:"wait"});
+  const state=attachCapture(db,item,file);
+  if(state!=="saved")return json({state});
   validate(db);
   if(!await publishRevision(env,db,rev))return json({retry:true},409);
   return json({state:"saved",count:file.count,source:file.source});

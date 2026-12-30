@@ -72,7 +72,7 @@ def identify(model, jobs, local=False):
     clean = re.sub(r'[\x00-\x1f/\\]', ' ', name).strip()[:180]
     if not clean:
         return None
-    return dict(job=job.get('id',''),time=_stamp(job['firstSeen']) if job else stamp,
+    return dict(converter=2,job=job.get('id',''),time=_stamp(job['firstSeen']) if job else stamp,
                 name=clean,plate=n or plate,ref='',
                 end=_stamp(job['lastSeen']) if job.get('state')=='FINISH' else 0)
 
@@ -119,7 +119,7 @@ def optimize(sliced,plate,item,folder):
             out = Path(tmp)/'model.zip'
             try:
                 result = subprocess.run([sys.executable,'-I','-B','-X','utf8',str(script),
-                    str(path),str(number),mode,str(out)],cwd=tmp,stdin=subprocess.DEVNULL,
+                    str(path),str(number),mode,str(out),str(sliced)],cwd=tmp,stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=210,
                     creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)|getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0))
                 if result.returncode==0 and 22<out.stat().st_size<=32*MIB:
@@ -200,6 +200,17 @@ def cycle(relay,client,now,online=True):
     state=json.loads(state_file.read_text('utf8')) if state_file.exists() else {
         'since':max(now-30*86400,_stamp(jobs[0]['firstSeen'])) if jobs else now-86400,'items':{}}
     rows=state['items']
+    if state.get('converter')!=2:
+        # Retry legacy captures once, if the original plate is still available.
+        # The server only allows this migration for previous automatic imports.
+        for key,record in list(rows.items()):
+            if record.get('state') in ('saved','done'):
+                del rows[key]
+            elif record.get('state')=='pending' and re.fullmatch(r'[0-9]{10}',key):
+                if (folder/(key+'.3mf')).is_file():
+                    record['item']['converter']=2
+                    (folder/(key+'.zip')).unlink(missing_ok=True)
+        state['converter']=2
     def checkpoint():
         relay.atomic(state_file,json.dumps(state,separators=(',',':')).encode())
     def retire(key,reason):

@@ -130,6 +130,27 @@ class GalleryConvertTests(unittest.TestCase):
         many=[("1",0,[([0],range(3000),None)])]*128
         self.assertLessEqual(sum(gallery._budgets(many)),150000)
 
+    def test_simplifying_disconnected_paint_never_stretches_the_surviving_patch(self):
+        np=gallery.np
+        v=np.array(VERTICES,dtype=float)
+        f=np.array(FACES,dtype=np.int32)
+        points=np.concatenate([v,v+[120.,0,0]])
+        faces=np.concatenate([f,f+4])
+        with patch.object(gallery.fast_simplification,"simplify",return_value=(v,f)):
+            kept,indices=gallery._optimize(points,faces,4)
+        self.assertEqual(len(indices),8)
+        self.assertEqual(len(kept),8)
+        np.testing.assert_array_equal(kept,points)
+
+    def test_sliced_filament_overrides_default_colour(self):
+        self.package(extra={"Metadata/project_settings.config":'{"filament_colour":["#FFFF00"]}'})
+        sliced=self.path.with_name("sliced.3mf")
+        with ZipFile(sliced,"w") as archive:
+            archive.writestr("Metadata/project_settings.config",'{"filament_colour":["#FF0000"]}')
+        with ZipFile(io.BytesIO(gallery.convert(self.path,sliced_palette=sliced))) as archive:
+            data=read_glb(archive.read("1.glb"))
+            self.assertEqual(data["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"],[1,0,0,1])
+
     def test_binary_stl_and_cli_no_overwrite(self):
         stl=self.path.with_suffix(".stl")
         data=bytearray(80)+struct.pack("<I",len(FACES))
