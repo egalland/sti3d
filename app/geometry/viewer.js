@@ -74,13 +74,20 @@ async function sceneFor(file,color) {
     halfW=Math.max(halfW,Math.abs(first[0]*points[i]+first[3]*points[i+1]));
     halfH=Math.max(halfH,Math.abs(first[1]*points[i]+first[4]*points[i+1]+first[7]*points[i+2]));
   }
-  const hex=/^#[\da-f]{6}$/i.test(color) ? color : "#B8BDC3";
-  const tint=hex.slice(1).match(/../g).map(s=>Math.max(28,parseInt(s,16))/255);
+  const toTint=value=>{
+    const hex=typeof value==="string"&&/^#[\da-f]{6}$/i.test(value) ? value : "#B8BDC3";
+    return hex.slice(1).match(/../g).map(s=>Math.max(28,parseInt(s,16))/255);
+  };
+  // Only an explicit, aligned series palette maps its known 3MF objects.
+  const palette=Array.isArray(color)&&color.length===mesh.groups?.length ? color.map(toTint) : null;
+  const tint=toTint(Array.isArray(color)?color[0]:color);
   const count=mesh.faces?.length ?? points.length/3;
-  const groups=mesh.groups?.some(group=>group.tint)
-    ? mesh.groups.map(group=>({...group,tint:group.tint||tint}))
+  const groups=palette||mesh.groups?.some(group=>group.tint)
+    ? mesh.groups.map((group,i)=>({...group,tint:group.tint||palette?.[i]||tint}))
     : [{first:0,count,tint}];
-  return {points,faces:mesh.faces,groups,azimuth,pitch,halfW,halfH};
+  const diameter=Math.hypot(...dims);
+  const above={halfW:Math.max(.001,dims[0]/diameter),halfH:Math.max(.001,dims[1]/diameter)};
+  return {points,faces:mesh.faces,groups,azimuth,pitch,halfW,halfH,above};
 }
 
 function screenFit(scene,w,h) {
@@ -314,6 +321,12 @@ export async function show3d(container,file,color) {
       e.preventDefault(); redraw();
     });
     cleanup.reset = reset;
+    cleanup.top = () => {
+      azimuth=0;pitch=Math.PI/2;
+      const w=canvas.width,h=canvas.height;
+      zoom=clampZoom(screenFit(scene.above,w,h)/screenFit(scene,w,h));
+      redraw();
+    };
     cleanup.zoom = factor => {
       if (Number.isFinite(factor) && factor>0) { zoom=clampZoom(zoom*factor); redraw(); }
     };

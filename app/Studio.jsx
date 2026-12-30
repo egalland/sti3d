@@ -12,7 +12,8 @@ import {revisionKey} from './bambuSchedule.js'
 import {MakerBridge} from './MakerWorld.jsx'
 import Profit from './Profit.jsx'
 import Market from './Market.jsx'
-import {Store,ListChecks} from 'lucide-react'
+import {Store,ListChecks,Factory} from 'lucide-react'
+import Series from './Series.jsx'
 import Atelier from './Atelier.jsx'
 import Direct,{useDirect} from './Direct.jsx'
 import {liveInventory} from './live-x2d.js'
@@ -22,7 +23,7 @@ import Detail from './Detail'
 import {Import,Preferences} from './Manage'
 import './design.css'
 
-const pages=[['collection','Collection',Box],['file','File',ListChecks],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Coûts et rentabilité',Calculator],['etsy','Veille Etsy',Store]]
+const pages=[['collection','Collection',Box],['file','File',ListChecks],['journal','Journal',BookOpen],['stats','Statistiques',ChartNoAxesColumn],['stock','Filaments',Spool],['profit','Coûts et rentabilité',Calculator],['etsy','Veille Etsy',Store],['series','À produire en série',Factory]]
 function PrinterPanel({db,onSnapshot,onRecord}){
   const mount=useRef(null)
   const snapshot=useEffectEvent(onSnapshot)
@@ -200,6 +201,7 @@ export default function Studio(){
       {page==='stock'&&<Stock {...ctx} inventory={currentInventory||db.live} feed={feed} dark={dark}/>}
       {page==='profit'&&<Profit {...ctx}/>}
       {page==='etsy'&&<Market {...ctx}/>}
+      {page==='series'&&<Series db={db}/>}
       {page==='printer'&&<details className="dx-legacy"><summary>Importer un ancien relevé local</summary><PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save(remember(db,live)))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/></details>}
       <footer><span><Layers3 size={15}/> Strate 3D · {versionLabel}</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
     </main>

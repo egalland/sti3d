@@ -125,14 +125,15 @@ export default function Market({db,openModel}){
   const [days,setDays]=useState(null),[error,setError]=useState(''),[tick,reload]=useState(0),[busy,setBusy]=useState(false)
   const [period,range]=useState(30),[q,search]=useState(''),[filter,show]=useState(''),[sort,order]=useState('recent'),[id,pick]=useState(null)
   const [older,setOlder]=useState(false)
-  const [signals,setSignals]=useState([]),[view,setView]=useState('items'),[category,setCategory]=useState('')
-  const [event,setEvent]=useState('')
-  useEffect(()=>{
-    const url=new URL(location.href)
-    const v=url.searchParams.get('veille'),e=url.searchParams.get('evenement')
-    if(['tests','shops','estimates'].includes(v))setView(v)
-    if(occasions.some(o=>o.id===e))setEvent(e)
-  },[])
+  const [signals,setSignals]=useState([]),[category,setCategory]=useState('')
+  const [view,setView]=useState(()=>{
+    const v=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('veille')
+    return ['tests','shops','estimates'].includes(v)?v:'items'
+  })
+  const [event,setEvent]=useState(()=>{
+    const e=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('evenement')
+    return occasions.some(o=>o.id===e)?e:''
+  })
   function navigate(v,e=event){
     setView(v);setEvent(e)
     if(e!==event){setCategory('');show('');search('')}
@@ -143,8 +144,11 @@ export default function Market({db,openModel}){
     else url.searchParams.delete('evenement')
     window.history.replaceState(window.history.state,'',url)
   }
-  const [limit,extend]=useState(24)
-  useEffect(()=>extend(24),[sort,filter,category,q,period,event,view])
+  const criteria=JSON.stringify([sort,filter,category,q,period,event,view])
+  const [pagination,changePage]=useState({criteria,limit:24})
+  if(pagination.criteria!==criteria)changePage({criteria,limit:24})
+  const limit=pagination.limit
+  const extend=next=>changePage(previous=>({criteria,limit:next(previous.limit)}))
   const loaded=()=>reload(n=>n+1)
   useEffect(()=>{
     const controller=new AbortController()
@@ -191,7 +195,7 @@ export default function Market({db,openModel}){
   if(selected)return <div className="mk"><Detail key={id} group={selected} db={db} openModel={openModel} view={view} onDone={loaded} back={()=>select(null)}/></div>
   return <div className="mk">
     <div className="mk-head mk-between"><div><CalendarDays size={18}/>{days?.length?'Dernier relevé le '+date(days[0].date,true):'Suivi quotidien'} · Veille prévue à 9 h (Paris)</div>
-      <div><select aria-label="Période des relevés" value={period} onChange={e=>range(+e.target.value)}><option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option><option value={0}>Tout l’historique</option></select>
+      <div><a className="btn" href="#series">À produire en série</a><select aria-label="Période des relevés" value={period} onChange={e=>range(+e.target.value)}><option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option><option value={0}>Tout l’historique</option></select>
         <button className="btn" aria-label="Relire les relevés" onClick={()=>reload(tick+1)} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/></button></div>
     </div>
     {error&&<div role="alert" className="warning"><CircleAlert size={18}/>{error}</div>}

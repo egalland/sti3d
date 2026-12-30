@@ -64,17 +64,17 @@ html:root[data-theme=dark]{--ink:#f4f4ef;--bg:#141513;--paper:#1c1e1b;--line:#36
 .studio-page button:not(:disabled),.studio-nav button{cursor:pointer}
 .studio-page>.headline,.studio-page .at-head,.ws-heading{animation:studio-open .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes studio-open{from{transform:translateY(7px);opacity:0}to{transform:none;opacity:1}}
-@media(min-width:1051px) and (max-width:1270px){
+@media(min-width:1241px) and (max-width:1500px){
   .studio-nav .topInner{gap:18px}
   .studio-nav.top nav{gap:16px}
   .studio-nav.top nav a{font-size:.88rem}
   .studio-nav .machine .nav-combo{display:none}
 }
-@media(max-width:1050px){
+@media(max-width:1240px){
   .studio-nav .topInner{height:68px;gap:9px}
   .studio-nav .utilities .menu-toggle{display:inline-grid;margin-left:4px;background:var(--ink);color:var(--bg)}
   .studio-nav.top nav{display:none;position:absolute;top:calc(100% + 6px);right:var(--gutter);width:min(380px,100% - 2*var(--gutter));border:1px solid var(--line);padding:12px;box-shadow:0 26px 64px #19191121;border-radius:20px;background:var(--paper);height:auto}
-  .studio-nav.top nav.is-open{display:grid;grid-template-columns:1fr;gap:2px;animation:studio-open .23s ease}
+  .studio-nav.top nav.is-open{display:grid;grid-template-columns:1fr;gap:2px;animation:studio-open .23s ease;max-height:calc(100dvh - 90px);overflow-y:auto}
   .studio-nav.top nav a{padding:13px;font-size:1rem;height:auto;gap:14px;justify-content:flex-start;color:var(--ink);border-radius:10px}
   .studio-nav.top nav a:after{display:none}
   .studio-nav.top nav a>svg{display:inline-block}

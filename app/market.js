@@ -154,14 +154,15 @@ export async function marketHistory(bucket,before){
   const days=await Promise.all(dates.map(async d=>(await bucket.get(prefix+d+'.json')).json()))
   return {days,more:keys.length>dates.length?dates.at(-1):null,total:keys.length}
 }
-export async function verifyMarket(body,signature,pubkey,now=Date.now()){
+export async function verifyMarket(body,signature,pubkey,now=Date.now(),purpose='market'){
   try{
     if(!pubkey||!signature||signature.length>100)return null
     const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
     const key=await crypto.subtle.importKey('spki',bytes(pubkey),{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
     if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,bytes(signature),body))return null
     const message=JSON.parse(new TextDecoder().decode(body))
-    if(!Number.isSafeInteger(message.time)||Math.abs(message.time-now/1000)>180||!['context','history','save','signals'].includes(message.action))return null
+    const allowed=purpose==='series'?['seriesAsset','seriesManifest','seriesCheck']:['context','history','save','signals']
+    if(!Number.isSafeInteger(message.time)||Math.abs(message.time-now/1000)>180||!allowed.includes(message.action))return null
     return message
   }catch{return null}
 }

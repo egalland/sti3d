@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v24** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v25** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Utiliser l’atelier
 
@@ -8,6 +8,22 @@ Strate 3D réunit les modèles, la file de fabrication, les filaments et le jour
 - **Filaments** représente la X2D, l’AMS et la réserve en 3D. La quantité en réserve se cumule par référence. Chaque bobine garde ses mouvements, son poids et sa position. Les correspondances incertaines restent à vérifier.
 - **Imprimante et journal** rapprochent les relevés locaux et l’historique disponible chez Bambu. Les tâches en cours ou arrêtées ne débitent pas automatiquement le stock. Vérifier les changements manuels et les consommations estimées.
 - **MakerWorld et suivi des coûts** permettent d’importer des modèles, de comparer les besoins en filament et de simuler la rentabilité. Les observations et imports de ventes sont propres à chaque instance.
+
+## À produire en série
+
+L’onglet `#series` compare le coût d’un article vendu, d’un plateau complet et du plan choisi. Un article peut contenir plusieurs éléments imprimés. Les aperçus 3D lisent les projets 3MF à la demande. Les quantités intermédiaires utilisent un tranchage dédié lorsqu’il existe. La simulation indique les lancements individuels nécessaires à défaut de ce fichier.
+
+1. Filtrer les modèles sans personnalisation, puis choisir un produit. Vérifier la période, le prix livré, la livraison et les réserves de fournitures. Les tarifs des bobines et les coûts machine viennent de l’atelier. Les réglages propres aux séries restent indépendants.
+2. Examiner les comparables Etsy. La médiane donne un poids par vendeur après dédoublonnage des variantes de chaque fiche. Les modèles proches priment sur les analogies indirectes. Une estimation d’article disponible prime sur la progression d’une boutique pondérée par les avis, puis sur le scénario fondé sur les avis datés et le rapport ventes / évaluations du vendeur. Les publications Instagram restent des références visuelles sans effet sur la demande chiffrée.
+3. Vérifier les hypothèses initiales. Les ventes simulées correspondent à 20 % du rythme de la fiche comparable sur les jours de vente restants, puis 50 % sont préparés en avance, arrondis à l’unité. Le stock prêt est déduit. Un objectif manuel peut remplacer l’estimation. Sans volume exploitable ni objectif, le conseil reste nul. La validation du prototype, les quantités disponibles, la fiabilité et la marge limitent la proposition.
+4. Comparer les coûts, le seuil de couverture et les invendus. Les matières sont valorisées au prorata, les achats de paquets sont mutualisés entre produits. La marge inclut fabrication, pertes, travail, fournitures, conception, emballage, envoi et frais de vente. Fiscalité, publicité et retours restent à estimer séparément.
+5. Enregistrer pour conserver les choix sur le compte propriétaire. La simulation, les téléchargements et le stock de produits finis n’envoient aucun ordre à la machine et ne modifient pas le journal des impressions.
+
+### Catalogue privé des séries
+
+La distribution démarre sans données personnelles. Le propriétaire lit le catalogue et les fichiers par `GET /api/series`. Le paramètre `demand` reçoit la révision du catalogue. Le paramètre `asset` désigne un fichier autorisé par le manifeste actif. Les réglages validés s’enregistrent par `PUT` avec révision et contrôle de concurrence. Les données sont stockées à part dans `series-v1/` et restent hors de l’archive de la collection.
+
+Le poste de veille signe séparément les actions `seriesAsset`, `seriesManifest` et `seriesCheck` sur `POST /api/series`. Il dépose les fichiers adressés par leur empreinte SHA-256, puis le manifeste une fois tous les fichiers présents. Les contrôles de format figurent dans `app/seriesCatalog.js`, les exemples fictifs dans `app/seriesPlan.test.mjs`. Aucun lien Instagram n’est chargé automatiquement. Les observations sociales et les tarifs de fournisseurs sont des relevés datés. Les estimations Etsy sont recalculées à l’ouverture ou à l’actualisation de la veille dans l’onglet.
 
 ## Choisir une idée dans la veille Etsy
 
