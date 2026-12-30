@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {makeBook,printKey,editItem,updateBook,divide,reunite,assemble,disband,checkBook} from "./pieceBook.js";
+import {makeBook,printKey,editItem,updateBook,divide,reunite,assemble,disband,checkBook,tags} from "./pieceBook.js";
 import {articleScene} from "./gallery/articles.js";
 import {validate,exportBackup,importBackup} from "./backup.js";
 
@@ -37,6 +37,8 @@ test("Les changements de classement conservent le journal et les débits",()=>{
 });
 test("Le tag d’un groupe est partagé et les plateaux se déplacent comme un seul modèle",()=>{
   const changed=updateBook(grouped,v=>editItem(v,book(grouped).items[0],{tag:"vente"}));
+  assert.equal(tags[book(changed).items[0].tag],"En vente");
+  assert.equal(tags[book(grouped).items[0].tag],"Vendu");
   assert.equal(scene(changed,"vendu").pieces.length,0);
   assert.equal(scene(changed,"vente").pieces[0].components,2);
   assert.equal(scene(changed,"vente").pieces[0].article.origins.length,2);

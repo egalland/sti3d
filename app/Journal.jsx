@@ -7,7 +7,7 @@ import { parisDate } from "./metrics.js";
 import { debits, amendJobStock } from "./journalStock.js";
 import { priceJournalRows } from "./stockPrices.js";
 import { columns, initialSort, nextSort, sortJournal } from "./journalSort.js";
-import { makeBook, printKey } from "./pieceBook.js";
+import { makeBook, printKey, tags } from "./pieceBook.js";
 import { PieceActions, TagFilter } from "./PieceTools.jsx";
 import { attempts, clock, csvHeader, figure, isDone, journalEditEntry, journalSlots, labels, mergeRows, origins, parseCSV, plannedGrams, platePNG, summary } from "./journal.js";
 import "./journal.css";
@@ -185,9 +185,10 @@ function piecesForDisplay(items,tag,query,order) {
         index != null && "pièce "+(index+1)].filter(Boolean).join(" ")).includes(search))));
   const sign = order.direction === "ascending" ? 1 : -1;
   const compare = (a,b,dir) => !a || !b ? Number(!a)-Number(!b) : dir * byName.compare(a,b);
+  const sortValue = item => order.key === "tag" ? tags[item.tag] : item[order.key];
   return visible.sort((a,b) => {
     const dates = order.key === "date" ? sign : -1;
-    return (order.key !== "date" && compare(a[order.key],b[order.key],sign)) ||
+    return (order.key !== "date" && compare(sortValue(a),sortValue(b),sign)) ||
       compare(a.row.undated ? null : a.row.date,b.row.undated ? null : b.row.date,dates) ||
       compare(a.row.time,b.row.time,dates) || byName.compare(a.title,b.title);
   });

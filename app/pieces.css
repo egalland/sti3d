@@ -49,7 +49,7 @@ body:has(.pc-dialog[open]){overflow:hidden}
   .studio-page .jr .pc-filter select,.studio-page .gal .pc-filter select{padding-inline:.75rem 1.65rem;background-position:right .48rem center}
   .studio-page .jr-items .pc-tools{justify-content:flex-end}
   .studio-page .jr-items .pc-tag{width:5.95rem;padding-left:.5rem}
-  .studio-page .jr-items .pc-tag[data-tag=poubelle]{width:6.35rem}
+  .studio-page .jr-items .pc-tag:is([data-tag=poubelle],[data-tag=vente]){width:6.35rem}
   .studio-page .jr-items .pc-manage{padding:0 .45rem}
   .studio-page .jr-items .pc-manage svg{display:none}
   .gal .gal-head .gal-count span{color:var(--muted)}
