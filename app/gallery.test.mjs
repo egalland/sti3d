@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {crc32} from "node:zlib";
 import {arrange, galleryData, inspectPiece, placement, printList, readPack, validateIndex} from "./gallery.js";
+import {capturePlan,planCaptures,attachCapture,inspectCapture} from "./autoGallery.js";
 import {exportBackup, importBackup, validate} from "./backup.js";
 
 const MiB=1024*1024;
@@ -71,6 +72,61 @@ function storage(){
   return {add,blobs,read:d=>blobs.get(d.hash)};
 }
 
+const captured={job:"c".repeat(32),ref:"",time:Date.parse("2024-02-29T07:15:00Z")/1000,end:0,name:"Exemple",plate:"2"};
+const observed=row("identifiant",{title:"Exemple",origin:"lan",jobId:captured.job,plate:"2",machine:"X2D",firstSeen:"2024-02-29T07:15:00Z"});
+test("Le relais ne reçoit que les demandes de modèles de réussites X2D certaines",()=>{
+  const plan=(extra={},item={})=>capturePlan({journal:[{...observed,...extra}]},{...captured,...item}).state;
+  assert.equal(plan(),"need");
+  assert.equal(plan({title:"Renommé"}),"need");
+  assert.equal(plan({status:"printing"}),"wait");
+  assert.equal(plan({status:"cancelled"}),"skip");
+  assert.equal(plan({status:"failed"}),"skip");
+  for(const extra of [{machine:"Autre"},{pending:true},{plate:"1"},{origin:"manual"},{undated:true},{status:"unknown"},{firstSeen:"2024-01-01T10:00:00Z"}])
+    assert.equal(plan(extra),"wait");
+  assert.equal(plan({}, {job:"d".repeat(32)}),"wait");
+  assert.equal(plan({}, {name:"../autre"}),"invalid");
+  assert.equal(plan({}, {plate:"0"}),"invalid");
+  assert.equal(plan({}, {time:0}),"invalid");
+  assert.equal(plan({origin:"studio",bambuHistory:true,jobId:"d".repeat(32)},{job:""}),"need");
+  assert.equal(plan({origin:"studio",bambuHistory:true,title:"Autre",jobId:"d".repeat(32)},{job:""}),"wait");
+  assert.equal(plan({bambuRef:"e".repeat(32)},{ref:"d".repeat(32)}),"wait");
+  assert.deepEqual(planCaptures({journal:[observed]},[captured,captured]),["wait","wait"]);
+  assert.deepEqual(planCaptures({journal:[observed,{...observed,id:"autre"}]},[captured]),["wait"]);
+});
+test("La capture d’un plateau s’affiche une fois, même sans vidéo, et suit la sauvegarde",async t=>{
+  const {add,blobs,read}=storage();
+  const data=zip({"index.json":JSON.stringify({version:1,source:"project",pieces:["1.glb","2.glb"]}),"1.glb":glb(),"2.glb":glb(.3)});
+  const file={...add("objets.zip",data,"application/zip"),source:"project",count:2};
+  const db={...empty(),journal:[observed]};
+  const before=structuredClone(db);
+  assert.equal(attachCapture(db,captured,file),"saved");
+  assert.equal(attachCapture(db,captured,file),"done");
+  assert.deepEqual(db.journal,before.journal);
+  assert.deepEqual(db.spools,before.spools);
+  assert.equal(Object.keys(db.galleryAuto).length,1);
+  t.mock.method(globalThis,"fetch",async path=>new Response(blobs.get(path.split("=")[1])));
+  const load=()=>galleryData(db,()=>{},new AbortController().signal);
+  const scene=await load();
+  assert.equal(scene.prints.length,1);
+  assert.equal(scene.prints[0].imported,true);
+  assert.deepEqual(scene.pieces.map(p=>p.dims[0]),[125,300]);
+  const backup=await exportBackup(db,{read});
+  assert.deepEqual(await importBackup(backup,{write:async()=>{}}),db);
+  const manual=add("manuel.stl",stl);
+  db.galleryFiles={"lan:identifiant":manual};
+  assert.equal(attachCapture(db,captured,file),"manual");
+  assert.equal((await load()).prints[0].source,"custom");
+  assert.equal((await load()).pieces.length,1);
+  assert.throws(()=>validate({...db,galleryAuto:{a:{...file,count:0}}}));
+  assert.throws(()=>validate({...db,galleryAuto:{a:{...file,source:"autre"}}}));
+});
+test("Une archive automatique ne peut introduire d’autres fichiers ou changer la liste des tâches",async()=>{
+  for(const pieces of [["../1.glb"],["2.glb"],[],["1.glb","1.glb"]]){
+    const zipData=zip({"index.json":JSON.stringify({version:1,source:"paths",pieces}),"1.glb":glb()});
+    await assert.rejects(inspectCapture(new Blob([zipData])));
+  }
+  await assert.rejects(inspectCapture(new Blob([zip({"index.json":JSON.stringify({version:1,source:"paths",pieces:["1.glb"]}),"1.glb":glb(),"2.gcode":" "})])));
+});
 test("L’index autorise le partage d’une pièce, les trois sources et les heures uniques",()=>{
   const items=[item(),item(minute,{source:"probable"}),item("b".repeat(64),{source:"paths",pieces:["x-1.glb","x-1.glb"]})];
   assert.deepEqual([...validateIndex(index(...items))],items.map(x=>[x.key,x]));

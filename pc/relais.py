@@ -275,6 +275,13 @@ def serve(once):
     if not once and (BASE/'print_media.py').is_file():
         import print_media
         print_media.start(sys.modules[__name__])
+    if not once and (BASE/'gallery_sync.py').is_file() and (BASE/'deps').is_dir():
+        try:
+            sys.path.insert(1, str(BASE/'deps'))
+            import gallery_sync
+            gallery_sync.start(sys.modules[__name__])
+        except Exception as exc:
+            atomic(BASE/'galerie.json',json.dumps({'at':int(time.time()),'error':type(exc).__name__}).encode())
     exe=None
     delay=4
     while not STOP.exists():

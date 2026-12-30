@@ -28,6 +28,8 @@ const desktop = [
   'windows/Publication.cs', 'pc/relais.py', 'pc/Etat.cmd', 'pc/Pause.cmd', 'pc/Relancer.cmd',
   'pc/service.py', 'pc/preparation.py', 'pc/studio.py',
   'pc/x2d_media.py', 'pc/studio_previews.py', 'pc/print_media.py',
+  'pc/gallery_sync.py', 'pc/gallery_sources.py', 'pc/gallery_convert.py', 'pc/gallery_mesh.py',
+  'pc/gallery_paths.py', 'pc/requirements-gallery.txt',
 ];
 function source(file, site) {
   let text = readFileSync(file, 'utf8').replaceAll(placeholder, site);

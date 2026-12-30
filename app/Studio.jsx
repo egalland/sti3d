@@ -128,8 +128,9 @@ export default function Studio(){
     }
   },[])
   useEffect(()=>{
-    if(cur.current&&['journal','printer','stock'].includes(page))refreshPage()
-    const interval=setInterval(()=>refreshPage(),['journal','printer','stock'].includes(page)?12000:30000)
+    const frequent=['journal','printer','stock','galerie'].includes(page)
+    if(cur.current&&frequent)refreshPage()
+    const interval=setInterval(()=>refreshPage(),frequent?12000:30000)
     return ()=>clearInterval(interval)
   },[page])
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])

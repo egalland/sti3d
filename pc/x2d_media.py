@@ -6,6 +6,7 @@ de l'agent. Aucune commande de pilotage ou de modification du stockage.
 from contextlib import contextmanager
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -15,9 +16,14 @@ import socket
 import ssl
 import struct
 import time
+import threading
+import zipfile
 
 
+_reader = threading.Lock()
 MAX_VIDEO = 90 * 1024 * 1024
+MAX_PROJECT = 90 * 1024 * 1024
+PROJECT_SECONDS = 120
 _HEADER = struct.Struct('<IIII')
 _MOVIES = ('/userdata/media/timelapse/', '/media/usb0/timelapse/')
 _HISTORY = '/userdata/model/history/'
@@ -37,6 +43,14 @@ def _pairing(home):
 
 @contextmanager
 def connect(home):
+    # Le canal de fichiers de la machine est partagé avec le lecteur des médias.
+    with _reader:
+        with _connection(home) as camera:
+            yield camera
+
+
+@contextmanager
+def _connection(home):
     home = Path(home)
     if (home / 'disabled').exists():
         raise PermissionError('Collecteur désactivé')
@@ -82,15 +96,41 @@ def _complete(item):
             and item['time'] <= time.time() - 60)
 
 
+def _check_project(data):
+    """Ne lire que le répertoire du ZIP. Le lecteur de plateau vérifiera son CRC."""
+    if not data.startswith(b'PK\x03\x04'):
+        raise ValueError('Archive 3MF incorrecte')
+    # Limiter le répertoire avant que zipfile construise un objet par membre.
+    footer = data.rfind(b'PK\x05\x06', max(0, len(data)-65557))
+    if footer < 0 or footer+22 > len(data):
+        raise ValueError('Archive 3MF incomplète')
+    count, size = struct.unpack_from('<HI', data, footer+10)
+    if not 1 <= count <= 4096 or size > 2 * 1024**2:
+        raise ValueError('Répertoire 3MF trop grand')
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            entries = archive.infolist()
+            plates = [e for e in entries if re.fullmatch(r'Metadata/plate_[1-9]\d{0,2}\.gcode', e.filename)]
+            if (not plates or len(entries) != count
+                    or len({e.filename for e in plates}) != len(plates)
+                    or any(e.flag_bits & 1 or e.file_size < 1 for e in plates)):
+                raise ValueError('Archive de tranchage incorrecte')
+    except zipfile.BadZipFile:
+        raise ValueError('Archive 3MF incorrecte') from None
+
+
 class _Channel:
     def __init__(self, sock):
         self._sock = sock
         self._sequence = secrets.randbits(30)
         self._request = 0
+        self._deadline = None
 
     def _read(self, size):
         data = bytearray()
         while len(data) < size:
+            if self._deadline is not None and time.monotonic() >= self._deadline:
+                raise TimeoutError('Délai de lecture X2D dépassé')
             block = self._sock.recv(size - len(data))
             if not block:
                 raise EOFError('Canal X2D fermé')
@@ -120,7 +160,8 @@ class _Channel:
             raise PermissionError('Médias indisponibles')
 
     def _exchange(self, command, **request):
-        if command not in (1, 2, 4):
+        # 7 = capacités de stockage annoncées par le micrologiciel.
+        if command not in (1, 2, 4, 7):
             raise ValueError('Lecture uniquement')
         self._request += 1
         body = dict(mtype=12289, cmdtype=command, sequence=self._request, req=request)
@@ -188,17 +229,51 @@ class _Channel:
             raise ValueError('Plateau invalide')
         return self._image(model['path'] + f'#Metadata/plate_{number}.png', _PNG)
 
+    def project(self, model, *, active=None):
+        """Lire un tranchage de l'historique interne si la X2D le permet.
+
+        Le demandeur vérifie la fin de l'impression. Une archive peut disparaître
+        du cache, ou être remplacée sous le même nom, entre deux connexions.
+        """
+        if (not _entry(model, (_HISTORY,), '.gcode.3mf') or model['size'] > MAX_PROJECT
+                or model['time'] > time.time() + 60):
+            raise ValueError('Tranchage invalide ou trop volumineux')
+        if active is not None and not active():
+            raise InterruptedError('Copie interrompue')
+        self._deadline = time.monotonic() + PROJECT_SECONDS
+        try:
+            ability = next(self._exchange(7, api_version=3, peer='studio', peer_t=3), None)
+            if not ability or not ability[2] or ability[0].get('allow_internal_model_download') is not True:
+                raise PermissionError('Lecture des tranchages indisponible')
+            def current():
+                return [m for m in self.models() if m['path'] == model['path']] == [model]
+            if not current():
+                raise ValueError('Tranchage remplacé ou absent')
+            data = self._download(model, active)
+            if not current():
+                raise ValueError('Tranchage modifié pendant le transfert')
+            _check_project(data)
+            return data
+        finally:
+            self._deadline = None
+
     def download(self, item, *, active=None):
         """MP4 complet. active() peut interrompre la copie en fermant la session."""
         if not _complete(item) or item['size'] > MAX_VIDEO:
             raise ValueError('Timelapse indisponible ou trop volumineux')
+        data = self._download(item, active)
+        if data[4:8] != b'ftyp':
+            raise ValueError('Timelapse incorrect')
+        return data
+
+    def _download(self, item, active):
         start = check = time.monotonic()
         result = bytearray()
         checksum = hashlib.md5(usedforsecurity=False)  # Somme de transfert du micrologiciel.
         for reply, chunk, last in self._exchange(4, path=item['path'], offset=0):
             if (reply.get('total') != item['size'] or reply.get('offset') != len(result)
                     or reply.get('size') != len(chunk) or len(result) + len(chunk) > item['size']):
-                raise ValueError('Fragment vidéo invalide')
+                raise ValueError('Fragment de fichier invalide')
             result.extend(chunk)
             checksum.update(chunk)
             # Une seule lecture, débit moyen borné pour préserver le suivi en direct.
@@ -212,8 +287,8 @@ class _Channel:
                 time.sleep(delay)
             if last:
                 expected = reply.get('file_md5')
-                if (len(result) != item['size'] or result[4:8] != b'ftyp'
+                if (len(result) != item['size']
                         or not isinstance(expected, str) or expected.lower() != checksum.hexdigest()):
-                    raise ValueError('Timelapse incomplet ou modifié')
+                    raise ValueError('Fichier incomplet ou modifié')
                 return bytes(result)
-        raise OSError('Timelapse manquant')
+        raise OSError('Fichier manquant')

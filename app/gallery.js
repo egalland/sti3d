@@ -1,5 +1,6 @@
 import { attempts } from "./journal.js";
 import { read } from "./data.js";
+import { inspectCapture } from "./autoGallery.js";
 import { unzip } from "./geometry/parser.js";
 import { meshFrom, measure } from "./geometry/mesh.js";
 
@@ -63,7 +64,7 @@ export function printList(db,items=new Map()) {
     const project=items.get(r.timelapse?.hash)||(!r.undated&&counts.get(stamp(r))===1?items.get(stamp(r)):undefined);
     const candidates=version?.files?.filter(f=>/\.(stl|glb|3mf)$/i.test(f.name)&&!/\.gcode\.3mf$/i.test(f.name));
     const linked=candidates?.length===1&&candidates[0].size<12*1024*1024?candidates[0]:null;
-    rows.push({row:r,key,image,project,linked,custom:db.galleryFiles?.[key]});
+    rows.push({row:r,key,image,project,linked,automatic:db.galleryAuto?.[key],custom:db.galleryFiles?.[key]});
   }
   // An archived print with no journal row must never create a debit or a fictitious job.
   for(const project of items.values()){
@@ -83,13 +84,29 @@ export async function galleryData(db,progress,signal){
   let triangles=0;
   for(const print of prints){
     signal.throwIfAborted();
-    const {custom,linked,project,key}=print;
+    const {custom,linked,project,key,automatic}=print;
     let models=[],source="picture";
     try{
-      if(custom||(!project&&linked)){
+      // A user-supplied file always wins. Prefer the actual printed plate over
+      // approximate matches, without replacing an original with a reconstruction.
+      if(automatic&&!custom&&(!project||project.source!=="project"||automatic.source==="project")){
+        try{
+          const capture=await inspectCapture(await read(automatic));
+          if(capture.source!==automatic.source||capture.pieces.length!==automatic.count)fail();
+          for(const name of capture.pieces){
+            const bytes=await capture.zip.read(name,16*1024*1024);
+            models.push(await inspectPiece(new File([bytes],name)));
+          }
+          source=capture.source;print.imported=true;
+        }catch{
+          models=[];print.captureError=true;
+          if(!project&&!linked)fail();
+        }
+      }
+      if(!models.length&&(custom||(!project&&linked))){
         models=[await inspectPiece(await read(custom||linked))];
         source=custom?"custom":"linked";
-      }else if(project){
+      }else if(!models.length&&project){
         for(const name of project.pieces)models.push(await pack.get(name));
         source=project.source;
       }

@@ -17,8 +17,9 @@ function Details({piece,engine,solo,previewPlate,associate}){
   const step=i=>engine.current.focus(pieces[(number-1+i+pieces.length)%pieces.length]);
   return <div className="gal-detail">
     <div><b title={row.title}>{row.title}</b><Tool icon={X} name="Désélectionner" onClick={()=>engine.current.choose(null)}/></div>
-    <small>{date(row)} · {sources[source]}</small>
+    <small>{date(row)} · {sources[source]}{print.imported&&" · Import automatique"}</small>
     {print.error&&<small>Lecture 3D impossible</small>}
+    {print.captureError&&<small>Capture du PC indisponible</small>}
     {mesh&&<strong>{dims.map(d=>fmt(d,1)).join(" × ")} mm</strong>}
     {pieces.length>1&&<div className="gal-step">
       <Tool icon={ArrowLeft} name="Pièce précédente" onClick={()=>step(-1)}/>
@@ -50,7 +51,7 @@ export default function Gallery({db,save,notify,previewPlate}){
   },[]);
   // A new machine observation alone should not return the visitor to the entrance.
   const signature=JSON.stringify([db.galleryPack?.hash,printList(db).map(({row,key,image,custom,linked})=>
-    [key,row.date,row.time,row.title,row.timelapse?.hash,image?.hash,custom?.hash,linked?.hash]),db.galleryFiles]);
+    [key,row.date,row.time,row.title,row.timelapse?.hash,image?.hash,custom?.hash,linked?.hash]),db.galleryFiles,db.galleryAuto]);
   useEffect(()=>{
     const controller=new AbortController(),signal=controller.signal;
     let mounted;
@@ -196,7 +197,7 @@ export default function Gallery({db,save,notify,previewPlate}){
     {data?.warning&&<div role="alert">{data.warning} <button onClick={()=>retry(revision+1)}>Réessayer</button></div>}
     <details className="gal-info"><summary><ChevronDown size={16}/>Échelle et modèles</summary>
       <p>Les objets partagent la même échelle en millimètres. Les modèles optimisés peuvent simplifier des détails et les couleurs du projet peuvent différer du filament utilisé. Les reconstitutions et les correspondances probables sont signalées à la sélection.</p>
-      <p>La galerie accueille les impressions réussies. Sans modèle disponible, une vignette sans échelle les représente. Sélectionne-la pour associer un fichier STL, GLB ou 3MF d’un seul plateau. Les déplacements restent sur cet appareil et ne changent ni le projet ni le stock.</p>
+      <p>Le relais du PC ajoute les impressions réussies dès qu’il retrouve le plateau. Il utilise le projet d’origine ou reconstitue la forme à partir du tranchage. Sans modèle disponible, une vignette sans échelle représente l’impression. Sélectionne-la pour associer un fichier STL, GLB ou 3MF d’un seul plateau. Les déplacements restent sur cet appareil et ne changent ni le projet ni le stock.</p>
     </details>
   </section>;
 }

@@ -50,6 +50,15 @@ function* descriptors(db) {
     check(db.galleryPack.type === "application/zip", "Archive de galerie invalide.");
     yield db.galleryPack;
   }
+  if (db.galleryAuto != null) {
+    check(plain(db.galleryAuto), "Liste de captures 3D invalide.");
+    for (const file of Object.values(db.galleryAuto)) {
+      check(plain(file) && file.type==="application/zip" && file.size>22 && file.size<=32*1024*1024 &&
+        !file.seed && !file.gzip && ["project","paths"].includes(file.source) &&
+        Number.isSafeInteger(file.count) && file.count>0 && file.count<=128, "Capture 3D invalide.");
+      yield file;
+    }
+  }
   if (db.galleryFiles != null) {
     check(plain(db.galleryFiles), "Associations de galerie invalides.");
     for (const file of Object.values(db.galleryFiles)) {

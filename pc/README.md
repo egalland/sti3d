@@ -1,5 +1,13 @@
 # Relais Codex et suivi du PC
 
+## Galerie automatique à partir de la v36
+
+Dans le dossier du relais généré pour l’instance privée, installer ensemble les fichiers `gallery_*.py`, `relais.py`, `x2d_media.py` et `requirements-gallery.txt`. Conserver les réglages de l’instance et le collecteur associé. Avant de relancer, installer les dépendances dans un sous-dossier dédié avec `py -3.13 -I -m pip install --only-binary=:all: --target deps -r requirements-gallery.txt`. Le module démarre automatiquement si `deps` et `gallery_sync.py` sont présents. Pour suspendre uniquement ce module, arrêter le relais, retirer `gallery_sync.py` puis le relancer.
+
+Le relais vérifie les démarrages, les fins de tâche et l’historique à chaque reprise. Le premier passage inclut la dernière tâche observée du journal local. Le fichier `galerie.json` indique l’heure du dernier passage, les compteurs d’attente, de réussite et d’erreur. Le sous-dossier `Galerie` contient le suivi et les tranchages temporaires, puis les archives GLB en attente de confirmation. Une interruption conserve la file. Un envoi confirmé, un arrêt définitif ou une association manuelle libère la copie locale. Les captures non résolues expirent après 30 jours. Le cache est limité à 384 Mio, le tranchage à 90 Mio, l’archive de sortie à 32 Mio et le plateau à 128 objets. Les formats non pris en charge ou les dépassements peuvent laisser une vignette.
+
+Le relais ne balaie pas le disque. Les sources potentielles proviennent du cache d’envoi et des projets récents de Bambu Studio. La machine est lue sans envoyer d’ordre. Un seul convertisseur fonctionne à la fois avec une limite de temps. La route privée `/api/atelier/modeles` utilise l’authentification du relais existant. Le serveur confirme chaque réussite et vérifie de nouveau le rapprochement au dépôt. Il n’expose aucun fichier ni relevé au PC par cette route. Le dépôt par lot sur `/api/atelier/galerie` reste distinct et nécessite une confirmation.
+
 ## Aperçus et timelapses du Journal
 
 Avec le site v34, installer ensemble `print_media.py`, `studio_previews.py`, `x2d_media.py` et le nouveau `relais.py` après avoir arrêté le relais. Le module médias s’active au redémarrage si `print_media.py` est présent. Sur une instance publique ou si le transfert des médias n’est pas souhaité, laisser ce fichier hors du dossier du relais.
