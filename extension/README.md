@@ -1,4 +1,4 @@
-# Strate 3D pour MakerWorld · 1.4.0
+# Strate 3D pour MakerWorld · 1.4.1
 
 Dans Brave, ouvre l’extension et clique sur **Mettre à jour**. Une seule autorisation facultative est demandée au premier clic pour joindre l’assistant Windows. Lorsque le bouton affiche **! Installer la …**, un clic sauvegarde les fichiers, applique la version signée et recharge l’extension. Le journal et les réglages restent en place. Si une page était en cours de modification, termine la saisie puis actualise-la.
 
@@ -17,7 +17,9 @@ Extension locale pour Chrome et Brave. Elle ajoute les modèles choisis à [ta c
 
 ## Historique de la X2D
 
-Avec le navigateur relié au journal, garde ta session MakerWorld connectée. À la demande de ton espace Strate, l’extension lit les pages de tes impressions Bambu via ta session habituelle. Elle compare localement la machine à celle associée dans Windows. Seuls une référence pseudonyme, le nom de la tâche, son plateau, les horaires, le résultat et les estimations de matière de cette X2D sont transmis au journal privé. Les identifiants de connexion et la série restent hors du journal.
+Avec le navigateur relié au journal, garde ta session MakerWorld connectée. À la demande de ton espace Strate, l’extension lit les pages de tes impressions Bambu via ta session habituelle. Elle compare localement la machine à celle associée dans Windows. Le journal privé reçoit une référence pseudonyme, le nom de la tâche, son plateau, les horaires, le résultat et les estimations de matière de cette X2D. Les identifiants de connexion et la série restent hors du journal.
+
+Depuis la version 1.4.1, quand le journal demande les aperçus manquants, l’extension essaie aussi de récupérer les images des tâches reconnues. Elle lit les couvertures sur les serveurs d’images Bambu et MakerWorld sans envoyer de cookie ni de référent. Elle transmet au journal privé uniquement les miniatures PNG réencodées, jusqu’à 20 par passage, en commençant par les plus récentes. Les liens temporaires restent dans l’extension. Un serveur peut refuser la lecture depuis le navigateur. Dans ce cas, l’impression reste synchronisée.
 
 Clique sur **Synchroniser Bambu** dans Journal ou Imprimante pour forcer une lecture. **Délier le navigateur** interrompt les transferts automatiques dans ce profil. Les impressions absentes de l’historique Bambu ne sont pas récupérables par ce moyen. Les tâches arrêtées restent à vérifier.
 
@@ -53,11 +55,11 @@ Sur une fiche, après un clic de sauvegarde, l’extension attend un état ou un
 
 ## Données et limites
 
-L’extension lit les cartes et les fiches affichées sur MakerWorld. Le titre et le lien sont transmis avec les informations disponibles sur le profil, la durée, la matière, la masse, la licence et le lien de couverture. Elle n’importe aucun fichier 3MF et ne télécharge pas les images. Les estimations absentes ou ambiguës restent vides. Les estimations visibles du profil ne prouvent pas la consommation d’une impression réelle.
+Pour la collection, l’extension lit les cartes et les fiches affichées sur MakerWorld. Le titre et le lien sont transmis avec les informations disponibles sur le profil, la durée, la matière, la masse, la licence et le lien de couverture. L’import de la collection ne télécharge ni fichier 3MF ni image. Les estimations absentes ou ambiguës restent vides. Les estimations visibles du profil ne prouvent pas la consommation d’une impression réelle.
 
 Les transferts restent dans le stockage local du navigateur jusqu’à confirmation par Strate, par lots de 60 modèles maximum. Le transfert automatique reprend à l’ouverture du site privé. Désactiver le mode automatique interrompt les nouvelles détections et laisse les demandes déjà faites dans la file. Avant de désinstaller l’extension ou de changer de compte, vérifie que la file est vide. Sa suppression efface les demandes locales restantes.
 
-Seuls MakerWorld, www.makerworld.com et le domaine de Strate sont autorisés. Aucune clé à saisir, aucun accès aux cookies. Les identifiants de profil de la collection importée sont repris depuis ton espace privé. Les prix et le stock restent dans Strate. La progression et les fiches du dernier import sont conservées dans le navigateur pour permettre les reprises. L’onglet de lecture ouvre les pages du site et peut donc ajouter des visites à l’historique de navigation.
+Les autorisations d’accès aux sites restent limitées à makerworld.com, www.makerworld.com et au domaine de Strate. Aucune clé à saisir, aucun accès aux cookies. Les identifiants de profil de la collection importée sont repris depuis ton espace privé. Les prix et le stock restent dans Strate. La progression et les fiches du dernier import sont conservées dans le navigateur pour permettre les reprises. L’onglet de lecture ouvre les pages du site et peut donc ajouter des visites à l’historique de navigation.
 
 ## Si un transfert reste en attente
 

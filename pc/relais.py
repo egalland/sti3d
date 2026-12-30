@@ -272,6 +272,9 @@ def serve(once):
     except OSError:
         return 0
     STOP.unlink(missing_ok=True)
+    if not once and (BASE/'print_media.py').is_file():
+        import print_media
+        print_media.start(sys.modules[__name__])
     exe=None
     delay=4
     while not STOP.exists():

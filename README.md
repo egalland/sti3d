@@ -1,6 +1,14 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v30** démarre avec un catalogue vide. L’extension MakerWorld **1.4.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v34** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Aperçus et timelapses
+
+Dans **Journal**, cliquer sur une miniature pour l’agrandir. Le bouton **Timelapse** ouvre le lecteur de l’impression, avec une commande de téléchargement du MP4. La lecture démarre sur demande, en sourdine. Le filtre **Timelapses** regroupe les impressions filmées. Les sauvegardes complètes incluent les vidéos et peuvent être plus volumineuses.
+
+L’extension MakerWorld 1.4.1 récupère jusqu’à 20 aperçus accessibles par passage. Le [relais Windows](pc/README.md) peut compléter les images de plateau depuis le cache de Bambu Studio et importer les films que la X2D a déjà enregistrés. Pour l’utiliser, mettre à jour le site et le relais. Ce transfert est destiné à une instance privée. Les sources publiques ne contiennent aucun média de l’atelier.
+
+La correspondance utilise la référence Bambu pseudonymisée, l’heure de fin ou, pour les anciens imports, le début et la durée affichée. Les correspondances multiples restent en attente. L’import de médias ne modifie ni les relevés ni les stocks. Il conserve les images choisies manuellement et ne déclenche aucun enregistrement sur la machine.
 
 ## Utiliser l’atelier
 

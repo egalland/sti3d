@@ -113,3 +113,9 @@
 
 .jr-row .jr-thumb,.jr-zoom{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23dce1e6' d='M0 0h2v2H0z'/%3E%3C/svg%3E");background-size:cover}
 .jr-thumb img,.jr-zoom img{filter:drop-shadow(0 2px 3px #16233923)}
+.jr-watch,.jr-media,.jr-media a{display:flex;align-items:center;gap:.45rem}
+.jr-row .jr-watch{color:var(--accent-text);font-weight:600;min-height:28px}
+.jr-media{flex-wrap:wrap}
+.jr-media a{margin-left:auto;font-size:.925rem;padding:.45rem}
+.jr-media .btn[aria-pressed=true],.jr-clips[aria-pressed=true]{color:white;background:var(--accent-text);border-color:transparent}
+.jr-video{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;max-height:55dvh;background:#101419;border-radius:12px}

@@ -38,7 +38,8 @@
     const data = event.data;
     if(data?.type==="strate.bambu.read.v1" && /^[a-f0-9-]{36}$/.test(data.requestId)){
       const {requestId,nonce,proof,since}=data;
-      chrome.runtime.sendMessage({op:"bambuHistory",nonce,proof,since}).then(result=>{
+      const previewed=Array.isArray(data.previewed)?data.previewed.slice(-4096).filter(id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id)):undefined;
+      chrome.runtime.sendMessage({op:"bambuHistory",nonce,proof,since,previewed}).then(result=>{
         post({type:"strate.bambu.result.v1",requestId,result});
       }).catch(()=>post({type:"strate.bambu.result.v1",requestId,result:{ok:false,error:"extension"}}));
       return;

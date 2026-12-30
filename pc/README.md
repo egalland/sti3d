@@ -1,5 +1,13 @@
 # Relais Codex et suivi du PC
 
+## Aperçus et timelapses du Journal
+
+Avec le site v34, installer ensemble `print_media.py`, `studio_previews.py`, `x2d_media.py` et le nouveau `relais.py` après avoir arrêté le relais. Le module médias s’active au redémarrage si `print_media.py` est présent. Sur une instance publique ou si le transfert des médias n’est pas souhaité, laisser ce fichier hors du dossier du relais.
+
+Le module nécessite Python 3.13, le collecteur associé, Bambu Studio et un accès local à la X2D. Il vérifie le certificat Bambu sur les ports 990 et 6000. Il lit les aperçus PNG de plateaux dans le cache de Bambu Studio et les timelapses terminés disponibles sur l’imprimante. Les vidéos doivent être au format MP4 et ne pas dépasser 90 Mio. La disponibilité dépend du micrologiciel et des enregistrements conservés. Le module ne modifie aucun fichier ni réglage de la machine.
+
+Le relais vérifie les médias au démarrage puis environ 90 secondes et 5 minutes après une fin d’impression. Un contrôle toutes les 20 minutes complète la reprise. La copie utilise la liaison privée du relais et fonctionne en parallèle du suivi en direct. Le serveur vérifie la correspondance, les empreintes des fichiers et la révision du journal. Les noms de travail et les heures servent au rapprochement. Le code LAN, la série, les chemins locaux et les URL signées restent sur le PC. Le bilan local du dernier passage se trouve dans `medias.json`.
+
 Module facultatif pour Windows avec Python 3.13 et l’application Codex connectée. Le relais peut transmettre à l’atelier privé les informations récentes du [collecteur X2D](../bridge/Lire-moi.md). Pour une analyse demandée depuis la file, il fournit à Codex la fiche, les autres plateaux et les informations de stock disponibles. Le résultat et les compteurs d’utilisation remontent dans l’atelier. L’analyse se fait en lecture seule, sans envoi à l’imprimante.
 
 ## Première liaison

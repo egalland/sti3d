@@ -72,7 +72,7 @@ test("Pas de redémarrage si déjà à jour, pas de régression",async()=>{
 });
 test("Un clic depuis la version 1.4.0 applique une nouvelle version sur copie et conserve le stockage",
  {skip:!process.env.STRATE_TEST_DIR},async()=>{
-   const folder=process.env.STRATE_TEST_DIR;
+   const folder=process.env.STRATE_TEST_DIR,latest=JSON.parse(js("manifest.json")).version;
    const native=action=>{
      const x=Buffer.from(JSON.stringify({action})),header=Buffer.alloc(4);
      header.writeUInt32LE(x.length);
@@ -81,14 +81,14 @@ test("Un clic depuis la version 1.4.0 applique une nouvelle version sur copie et
      assert.equal(b.readUInt32LE(),b.length-4);return JSON.parse(b.subarray(4));
    };
    const h=harness({grant:true,native,state:{pending:[{key:"en attente"}],auto:true}});
-   h.show();await turn();assert.equal(h.el["upgrade-label"].textContent,"Installer la 1.4.1");
+   h.show();await turn();assert.equal(h.el["upgrade-label"].textContent,"Installer la "+latest);
    assert.equal(h.timers.length,0);
    await h.click();
    assert.equal(h.timers.length,1);h.timers[0]();assert.equal(h.calls.at(-1),"reload");
-   assert.equal(JSON.parse(fs.readFileSync(path.join(folder,"copie","manifest.json"),"utf8")).version,"1.4.1");
+   assert.equal(JSON.parse(fs.readFileSync(path.join(folder,"copie","manifest.json"),"utf8")).version,latest);
    assert.equal(fs.readdirSync(path.join(folder,"test","Sauvegardes")).length,1);
    assert.equal(h.storage.mwQueueV1.pending.length,1);assert.equal(h.storage.mwQueueV1.auto,true);
-   const v=harness({grant:true,native,version:"1.4.1"});v.show();await turn();await v.click();
+   const v=harness({grant:true,native,version:latest});v.show();await turn();await v.click();
    assert.equal(v.timers.length,0);assert.equal(fs.readdirSync(path.join(folder,"test","Sauvegardes")).length,1);
  });
 test("Les onglets avec une saisie sont conservés",async()=>{

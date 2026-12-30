@@ -51,6 +51,12 @@ function* descriptors(db) {
       check(["image/webp","image/png","image/jpeg"].includes(row.preview.type) && (!row.preview.seed || row.preview.type==="image/webp"), "Vignette de journal invalide.");
       yield row.preview;
     }
+    if (row.timelapse != null) {
+      const t=row.timelapse;
+      check(plain(t)&&t.type==="video/mp4"&&!t.seed&&!t.gzip&&t.size>0&&Number.isSafeInteger(t.durationMs)&&
+        t.durationMs>=0&&t.durationMs<=86400000,"Timelapse de journal invalide.");
+      yield t;
+    }
   }
   for (const model of db.models) {
     if (model.cover != null) yield model.cover;

@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { Check, Import, Pencil, Plus, Search, Settings2, Trash2 } from "lucide-react";
+import { Check, CirclePlay, Download, Image as ImageIcon, Import, Pencil, Plus, Search, Settings2, Trash2 } from "lucide-react";
 import { unit, fileUrl, storeFile, baseName } from "./data.js";
 import { parisDate } from "./metrics.js";
 import { debits, amendJobStock } from "./journalStock.js";
@@ -17,7 +17,8 @@ const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowe
 const quantity = (n,label) => n + " " + label + (n === 1 ? "" : "s");
 const count = n => quantity(n,"tâche");
 const durationNames = { measured:"Mesurée", displayed:"Affichée", observed:"Observée par l’agent" };
-const fields = { query: "", status: "", from: "", to: "", machine: "", origin: "", order: "new" };
+const fields = { query: "", status: "", from: "", to: "", machine: "", origin: "", order: "new", movies:false };
+const clipLength=t=>t.durationMs?(t.durationMs<1000?" · < 1 s":" · "+Math.round(t.durationMs/1000)+" s"):"";
 
 function Tile({ name, value, children }) {
   return <section><span>{name}</span><strong>{value}</strong><small>{children}</small></section>;
@@ -75,11 +76,22 @@ function Parts({row}) {
     <span key={i}>{slot(s)} · {material} · {unit(g,"g")}</span>)}</div>;
 }
 
-export function PlatePreview({row,image}){
+export function PlatePreview({row,image,video=false}){
+  const [movie,showMovie]=useState(!!row.timelapse&&(video||!image));
+  const [error,setError]=useState(false);
+  const clip=row.timelapse;
   return <div className="jr-dialog">
     <h2>{row.title}</h2>
     <p className="jr-note">{date(row.date)} · {row.time} · Plateau {row.plate || "—"} · {labels[row.status]}</p>
-    <div className="jr-zoom"><img src={fileUrl(image)} alt={"Aperçu de "+row.title}/></div>
+    {clip&&<div className="jr-media">
+      {image&&<button className="btn" aria-pressed={!movie} onClick={()=>showMovie(false)}><ImageIcon size={16}/>Aperçu</button>}
+      <button className="btn" aria-pressed={movie} onClick={()=>showMovie(true)}><CirclePlay size={16}/>Timelapse{clipLength(clip)}</button>
+      <a className="jr-link" href={fileUrl(clip)} download={"timelapse-"+row.date+"-"+(row.time||"").replace(":","")+".mp4"}><Download size={16}/>MP4</a>
+    </div>}
+    {movie?<><video className="jr-video" controls playsInline muted preload="none" aria-label={"Timelapse de "+row.title}
+      poster={image?fileUrl(image):undefined} src={fileUrl(clip)} onError={()=>setError(true)}/>
+      {error&&<p role="alert">Lecture indisponible. Tu peux télécharger le MP4.</p>}</>:
+      <div className="jr-zoom"><img src={fileUrl(image)} alt={"Aperçu de "+row.title}/></div>}
     {row.estimatedG!=null && <b>Plateau complet · {unit(row.estimatedG,"g")} prévus</b>}
     <Parts row={row}/>
     {row.status!=="success" && row.estimatedG!=null && <p className="jr-note">La prévision du plateau complet reste hors du bilan de consommation.</p>}
@@ -101,6 +113,8 @@ function Attempt({ row, db, editJournal, record, openModel, previewPlate }) {
         <img src={fileUrl(image)} loading="lazy" alt="" width="76" height="76"/></button>}
       <div className="jr-caption">
       <button onClick={edit}>{r.title}</button>
+      {r.timelapse&&<button className="jr-link jr-watch" aria-label={"Voir le timelapse de "+r.title} onClick={()=>previewPlate(r,image,true)}>
+        <CirclePlay size={16} aria-hidden="true"/>Timelapse{clipLength(r.timelapse)}</button>}
       <small>{r.id.startsWith("bambu:")||r.bambuHistory?"Historique Bambu":origins[r.origin]} · {r.machine ? "Repère " + r.machine : "Machine non précisée"} · Plateau {r.plate || "—"}</small>
       {model && <button className="jr-link" onClick={() => openModel(model.id,"Historique")}>{model.name}</button>}
       {r.makerworld && <a className="jr-link" href={r.makerworld} rel="noreferrer" target="_blank">Voir sur MakerWorld</a>}
@@ -144,6 +158,7 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
   const machines = [...new Set(all.map(j => j.machine).filter(Boolean))].sort();
   const search = normalize(filter.query.trim());
   const rows = all.filter(r =>
+    (!filter.movies || r.timelapse) &&
     (!filter.status || (filter.status === "missing" ? r.g == null && r.estimatedG == null :
       filter.status === "review" ? r.stockStatus==="review" && r.status==="success" :
       filter.status === "uncertain" ? r.confidence === "medium" && figure(r,db.settings).projectedMaterial :
@@ -159,6 +174,8 @@ export default function Journal({ db, importJournal, editJournal, settings, reco
     <div className="jr-bar">
       <p><b>{count(rows.length)}</b> · {rows.filter(j => j.status === "printing" && !j.pending).length} en cours · {rows.length - stats} hors bilan</p>
       <div>
+        {all.some(r=>r.timelapse)&&<button type="button" className="btn jr-clips" aria-pressed={filter.movies}
+          onClick={()=>{set({...filter,movies:!filter.movies});setLimit(50)}}><CirclePlay size={17}/>Timelapses ({all.filter(r=>r.timelapse).length})</button>}
         <button className="btn" onClick={settings} title="Tarifs et consommation" aria-label="Tarifs et consommation"><Settings2 size={17}/></button>
         <button className="btn" onClick={() => importJournal()}><Import size={17}/>Importer</button>
         <button className="btn" onClick={() => record()}>Avec stock</button>
@@ -334,7 +351,7 @@ export function JournalEdit({ db, row, close, save, notify }) {
           r.stockStatus="review";
         }
         if (picture?.number != null && parseInt(r.plate,10)!==picture.number)throw Error("Le numéro de plateau a changé. Relis le fichier tranché.");
-        if(picture)r.preview=await storeFile(picture.img,"plateau.png");
+        if(picture){r.preview=await storeFile(picture.img,"plateau.png");delete r.previewFromClip}
         const result = mergeRows(db,[r],prev?.id);
         if (!result.added) throw Error("Tâche déjà présente. Modifie la ligne existante.");
         next = result.db;

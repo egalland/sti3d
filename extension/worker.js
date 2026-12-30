@@ -248,8 +248,8 @@ const upgrades=globalThis.StrateUpgrades({popupUrl,load,serialize,active,siteTab
 async function historyRequest(msg){
   if(Date.now()-historyStarted<10000)return {ok:false,error:"busy"};
   historyStarted=Date.now();
-  const {nonce,proof,since}=msg;
-  const input={nonce,proof,since};
+  const {nonce,proof,since,previewed}=msg;
+  const input={nonce,proof,since,previewed};
   const tabs=await chrome.tabs.query({url:"https://makerworld.com/*"});
   const tab=tabs.find(t=>!t.discarded && t.status==="complete");
   if(tab){

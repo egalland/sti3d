@@ -27,6 +27,7 @@ const desktop = [
   'Activer.cmd', 'Désactiver.cmd', 'windows/Paquet.cs', 'windows/Assistant.cs',
   'windows/Publication.cs', 'pc/relais.py', 'pc/Etat.cmd', 'pc/Pause.cmd', 'pc/Relancer.cmd',
   'pc/service.py', 'pc/preparation.py', 'pc/studio.py',
+  'pc/x2d_media.py', 'pc/studio_previews.py', 'pc/print_media.py',
 ];
 function source(file, site) {
   let text = readFileSync(file, 'utf8').replaceAll(placeholder, site);

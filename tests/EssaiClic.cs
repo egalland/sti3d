@@ -9,7 +9,6 @@ using System.Collections.Generic;
 internal static class EssaiClic{
     static byte[] Build(string path,RSACryptoServiceProvider signer){
         var files=Paquet.Files.ToDictionary(k=>k,k=>File.ReadAllBytes(Path.Combine(path,k)));
-        files["manifest.json"]=Paquet.Utf8.GetBytes(Paquet.Utf8.GetString(files["manifest.json"]).Replace("\"1.4.0\"","\"1.4.1\""));
         files.Add(Paquet.Signature,signer.SignData(Paquet.Listing(files),"SHA256"));
         using(var m=new MemoryStream()){
             using(var zip=new ZipArchive(m,ZipArchiveMode.Create,true)){
@@ -26,7 +25,16 @@ internal static class EssaiClic{
         Directory.CreateDirectory(copy);
         var home=Path.Combine(root,"test");
         Directory.CreateDirectory(home);
-        foreach(var f in Paquet.Files)if(!File.Exists(Path.Combine(copy,f)))File.Copy(Path.Combine("extension",f),Path.Combine(copy,f));
+        foreach(var f in Paquet.Files){
+            var dest=Path.Combine(copy,f);
+            if(File.Exists(dest))continue;
+            var bytes=File.ReadAllBytes(Path.Combine("extension",f));
+            if(f=="manifest.json"){
+                var version=Paquet.Manifest(bytes,true).ToString();
+                bytes=Paquet.Utf8.GetBytes(Paquet.Utf8.GetString(bytes).Replace("\""+version+"\"","\"1.4.0\""));
+            }
+            File.WriteAllBytes(dest,bytes);
+        }
         using(var rsa=new RSACryptoServiceProvider(2048,new CspParameters(24){Flags=CspProviderFlags.CreateEphemeralKey})){
             byte[] raw=Build("extension",rsa);
             var action=Assistant.ParseAction(args[1],new String('a',32),Console.OpenStandardInput());

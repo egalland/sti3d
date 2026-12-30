@@ -55,11 +55,81 @@ globalThis.StrateBambu=(()=>{
     if(!Array.isArray(doc?.hits)||doc.hits.length>pageSize)throw Error("format");
     return doc.hits;
   }
+  // Les liens signés ne sortent pas de l’extension. Les aperçus sont facultatifs
+  // et ne sont demandés qu’après validation de la machine et de la pagination.
+  function coverURL(source){
+    if(typeof source!=="string"||source.length>8192)return;
+    try{
+      const u=new URL(source);
+      if(u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&
+        ["or-cloud-model-prod.s3.us-west-2.amazonaws.com","makerworld.bblmw.com","makerworld.bambulab.com"].includes(u.hostname))return u.href;
+    }catch{/* L’historique reste utilisable sans couverture. */}
+  }
+  async function thumbnail(url,signal){
+    const r=await fetch(url,{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal});
+    const max=4*1024*1024;
+    if(!r.ok||Number(r.headers.get("content-length"))>max||
+       !/^(?:image\/(?:png|jpeg|webp)|(?:binary|application)\/octet-stream)(?:;|$)/i.test(r.headers.get("content-type")||"")){
+      await r.body?.cancel();
+      return;
+    }
+    const reader=r.body.getReader(), chunks=[];
+    let length=0;
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      length+=value.byteLength;
+      if(length>max){await reader.cancel();return}
+      chunks.push(value);
+    }
+    const source=new Blob(chunks);
+    const header=new DataView(await source.slice(0,24).arrayBuffer());
+    if(header.byteLength<24)return;
+    const magic=header.getUint32(0);
+    if(magic===0x89504e47){
+      if(header.getUint32(16)>4096||header.getUint32(20)>4096)return;
+    }else if(header.getUint16(0)!==0xffd8&&!(magic===0x52494646&&header.getUint32(8)===0x57454250))return;
+    const image=await createImageBitmap(source);
+    try{
+      const edge=Math.max(image.width,image.height);
+      if(edge>4096)return;
+      for(const size of [320,240]){
+        const scale=Math.min(1,size/edge);
+        const canvas=new OffscreenCanvas(Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)));
+        canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+        const png=await canvas.convertToBlob({type:"image/png"});
+        if(png.size>250*1024)continue;
+        const bytes=new Uint8Array(await png.arrayBuffer());
+        let binary="";
+        for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        return btoa(binary);
+      }
+    }finally{image.close()}
+  }
+  async function addPreviews(jobs,covers,until){
+    if(!covers.size||Date.now()>=until)return;
+    const signal=AbortSignal.timeout(Math.max(1,Math.min(8000,until-Date.now())));
+    const queue=[...jobs.values()].filter(job=>covers.has(job.id)).sort((a,b)=>b.end.localeCompare(a.end));
+    const cache=new Map();
+    let sent=0,attempts=0;
+    async function run(){
+      while(queue.length&&!signal.aborted&&sent<20&&attempts<40){
+        const job=queue.shift(),url=covers.get(job.id);
+        attempts++;
+        if(!cache.has(url))cache.set(url,thumbnail(url,signal).catch(()=>null));
+        const png=await cache.get(url);
+        if(png&&sent<20){job.previewPng=png;sent++}
+      }
+    }
+    await Promise.all([run(),run(),run()]);
+  }
   async function collect(input,reader=readPage){
     const {nonce,proof,since}=input;
     if(!/^[a-f0-9]{32}$/.test(nonce)||!/^[a-f0-9]{64}$/.test(proof)||!Number.isSafeInteger(since)||
        since<1577836800000||since>Date.now()+300000)throw Error("format");
     const tags=new Map(),jobs=new Map(), pages=new Set();
+    const known=Array.isArray(input.previewed)?new Set(input.previewed.slice(-4096)):null;
+    const covers=new Map(),until=Date.now()+52000;
     let matched=false, foundDevice=false,ignored=0;
     for(let i=0;i<maxPages;i++){
       const rows=await reader(i*pageSize);
@@ -83,12 +153,18 @@ globalThis.StrateBambu=(()=>{
           continue;
         }
         const item=await task(row,sn);
-        if(item)jobs.set(item.id,item);else ignored++;
+        if(!item){ignored++;continue}
+        jobs.set(item.id,item);
+        if(known&&!known.has(item.id)){
+          const url=coverURL(row.cover);
+          if(url)covers.set(item.id,url);
+        }
       }
       if(rows.length<pageSize||before){
         if(foundDevice&&!matched)throw Error("printer");
         if(!matched&&!foundDevice&&pages.size>1)throw Error("printer");
         if(!matched&&rows.length)throw Error("printer");
+        await addPreviews(jobs,covers,until);
         return {ok:true,jobs:[...jobs.values()],ignored};
       }
     }

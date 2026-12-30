@@ -121,6 +121,7 @@ export function checkEntry(r) {
   if (r.qty != null && !(Number.isSafeInteger(r.qty) && r.qty > 0)) throw Error("Indique un nombre entier positif ou laisse la quantité vide.");
   if (r.makerworld && !/^https:\/\/(?:[a-z0-9-]+\.)*makerworld\.com(?:\/|$)/i.test(r.makerworld)) throw Error("Lien MakerWorld non valide.");
   if (r.jobId && !/^[a-f0-9]{32}$/i.test(r.jobId)) throw Error("Référence locale incorrecte.");
+  if (r.bambuImageRef != null && !/^[a-f0-9]{32}$/.test(r.bambuImageRef)) throw Error("Référence Bambu invalide.");
   if (r.stockStatus != null && ((!r.autoSeq && !(r.manualStock===true && r.jobId)) || !["debited","review"].includes(r.stockStatus)))
     throw Error("État du stock de la tâche incorrect.");
   if (r.autoSeq != null || r.observedS != null) {
@@ -148,6 +149,10 @@ export function entry(form) {
     ...(form.reconciliation?{reconciliation:form.reconciliation}:{}),
     ...(form.undated===true?{undated:true}:{}),
     ...(form.preview ? {preview:form.preview} : {}),
+    ...(form.previewFromClip && form.preview ? {previewFromClip:true} : {}),
+    ...(form.timelapse ? {timelapse:form.timelapse} : {}),
+    ...(form.bambuImageRef ? {bambuImageRef:form.bambuImageRef} : {}),
+    ...(form.bambuRef ? {bambuRef:form.bambuRef} : {}),
     ...(form.bambuHistory===true ? {bambuHistory:true} : {}),
     ...(form.studioParts ? {studioParts:form.studioParts} : {}),
     id: form.id || crypto.randomUUID(), title: clean(form.title), origin: form.origin || "manual",

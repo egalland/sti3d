@@ -150,7 +150,7 @@ export default function Studio(){
   const settings=()=>setModal({kind:'settings'})
   const editJournal=row=>setModal({kind:'entry',row})
   const importJournal=file=>setModal({kind:'csv',file})
-  const previewPlate=(row,image)=>setModal({kind:'preview',row,image})
+  const previewPlate=(row,image,video=false)=>setModal({kind:'preview',row,image,video})
   const planModel=(m,v)=>{close();plan({m,v});location.hash='file'}
   const ctx={db,save,notify,update,close,openModel,openImport,record,editJournal,importJournal,previewPlate,planModel}
   const low=db?.spools.filter(s=>!s.archived&&!s.incoming&&s.remaining!=null&&s.remaining<=db.settings.low).length||0
@@ -209,7 +209,7 @@ export default function Studio(){
       {modal.kind==='detail'&&<Detail {...ctx} model={db.models.find(m=>m.id===modal.id)} initial={modal.tab}/>}
       {modal.kind==='import'&&<Import {...ctx} target={modal.modelId} files={modal.files} onDone={()=>{setUI(u=>({...u,maker:false,availability:'',q:'',favorites:false,category:'',status:'',source:'',material:'',tag:''}));location.hash='collection';close()}}/>}
       {modal.kind==='settings'&&<Preferences {...ctx} rev={doc.rev}/>}
-      {modal.kind==='preview'&&<PlatePreview row={modal.row} image={modal.image}/>}
+      {modal.kind==='preview'&&<PlatePreview row={modal.row} image={modal.image} video={modal.video}/>}
       {modal.kind==='entry'&&<JournalEdit {...ctx} row={modal.row}/>}
       {modal.kind==='csv'&&<JournalImport {...ctx} file={modal.file}/>}
       {modal.kind==='record'&&<Record {...ctx} {...modal}/>}

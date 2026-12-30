@@ -1,8 +1,11 @@
-import {entry,clock,checkEntry,localTime} from "./journal.js";
+import {entry,clock,checkEntry,localTime,platePNG} from "./journal.js";
+import {storeFile} from "./data.js";
 
 import {chargeParts,alreadyCharged} from "./autoStock.js";
 
 const day=86400000;
+const maxPreview=250*1024;
+const needsPreview=row=>!row.preview||row.previewFromClip===true;
 const paris=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"});
 const uuid=/^[a-f0-9]{32}$/;
 const utc=s=>typeof s==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
@@ -81,7 +84,23 @@ function complete(old,n){
     bambuHistory:true});
 }
 
-export function mergeBambu(db,result,since,now=Date.now()){
+// Le rattachement des médias est indépendant de l’imputation du filament.
+// Une date et une heure saisies à la minute ne suffisent pas à identifier un tirage.
+function mediaMatch(row,n,items){
+  if(!matchingPlate(row,n)||row.bambuRef&&row.bambuRef!==n.jobId||
+     row.bambuImageRef&&row.bambuImageRef!==n.jobId)return false;
+  if(items.some(other=>other!==n&&(other.jobId===n.jobId||hits(row,other))))return false;
+  if(cloudOnly(row))return row.id===n.id&&row.jobId===n.jobId;
+  if(row.bambuImageRef===n.jobId||row.bambuRef===n.jobId||row.jobId===n.jobId)return true;
+  if(row.origin!=="lan"||!hits(row,n))return false;
+  const sameTitle=normalized(row.title)&&normalized(row.title)===normalized(n.title);
+  const sameStart=Math.abs(Date.parse(row.firstSeen)-Date.parse(n.firstSeen))<90000;
+  const sameEnd=Math.abs(Date.parse(row.lastSeen)-Date.parse(n.lastSeen))<90000;
+  const lateStart=row.partial&&Date.parse(row.firstSeen)>=Date.parse(n.firstSeen)&&Date.parse(row.firstSeen)<Date.parse(n.lastSeen);
+  return sameEnd&&(sameStart||sameTitle&&lateStart);
+}
+
+export function mergeBambu(db,result,since,now=Date.now(),previews=null){
   if(!result?.ok||!Array.isArray(result.jobs)||result.jobs.length>600||
      !Number.isSafeInteger(result.ignored)||result.ignored<0||!Number.isSafeInteger(since))throw Error("format");
   const rows=[...(db.journal||[])],seen=new Set(db.bambuSync?.seen||[]);
@@ -105,6 +124,17 @@ export function mergeBambu(db,result,since,now=Date.now()){
     return r.row.studioParts?checkEntry(r.row):updated;
   }
   const items=result.jobs.map(t=>asRow(t,now)).sort((a,b)=>a.firstSeen.localeCompare(b.firstSeen));
+  function linkMedia(old,n){
+    if(!mediaMatch(old,n,items))return;
+    const index=rows.findIndex(r=>r.id===old.id);
+    const row=rows[index];
+    if(!row||row.status==="printing"||(row.status==="success")!==(n.status==="success")||
+       rows.some(r=>r!==row&&(r.bambuImageRef===n.jobId||r.bambuRef===n.jobId)))return;
+    if(!row.bambuImageRef)rows[index]={...row,bambuImageRef:n.jobId};
+    const png=byId.get(n.jobId)?.previewPng;
+    if(needsPreview(row)&&previews&&previews.size<20&&typeof png==="string"&&png.length>0&&png.length<=4*Math.ceil(maxPreview/3))
+      previews.set(row.id,png);
+  }
   function enrich(old,n){
     // Un travail LAN conserve son propre identifiant. Un simple chevauchement
     // ne suffit pas pour lui attribuer des grammes communiqués plus tard.
@@ -133,7 +163,10 @@ export function mergeBambu(db,result,since,now=Date.now()){
     const old=candidates[0];
     if(seen.has(n.jobId)||candidates.some(r=>r.jobId===n.jobId||r.id===n.id)){
       // L'absence de la ligne peut résulter d'une suppression volontaire.
-      if(candidates.length===1&&rows.includes(old))enrich(old,n);
+      if(candidates.length===1&&rows.includes(old)){
+        enrich(old,n);
+        linkMedia(old,n);
+      }
       else stats.known++;
       seen.add(n.jobId);continue;
     }
@@ -156,6 +189,7 @@ export function mergeBambu(db,result,since,now=Date.now()){
     }else{
       rows.unshift(withFilaments(n,n));stats.added++;
     }
+    if(!old||!archive.includes(old))linkMedia(old||n,n);
     seen.add(n.jobId);
   }
   stats.review+=pending.length;
@@ -164,17 +198,57 @@ export function mergeBambu(db,result,since,now=Date.now()){
   return {...db,spools,journal:rows,bambuSync:sync,bambuRequest:null,bambuIssue:null};
 }
 
+function previewedJobs(db){
+  const known=new Set();
+  for(const row of db.journal||[]){
+    if(needsPreview(row))continue;
+    const ref=row.bambuImageRef||row.bambuRef||(cloudOnly(row)&&row.jobId);
+    if(typeof ref==="string"&&uuid.test(ref))known.add(ref);
+  }
+  return [...known].slice(0,4096);
+}
+
+async function savePreview(png){
+  try{
+    if(png.length%4||!/^[a-z0-9+/]+={0,2}$/i.test(png))return null;
+    const bytes=Uint8Array.from(atob(png),c=>c.charCodeAt(0));
+    if(bytes.length<24||bytes.length>maxPreview)return null;
+    const header=new DataView(bytes.buffer);
+    if(header.getUint32(16)>320||header.getUint32(20)>320)return null;
+    const blob=await platePNG(new Blob([bytes]));
+    return await storeFile(blob,"plateau.png");
+  }catch{
+    // Un PNG illisible ou un envoi refusé sera repris avec le prochain historique.
+    return null;
+  }
+}
+
 // Un nouveau chargement est obligatoire après le trajet vers MakerWorld.
 // Une modification faite dans l'intervalle reste prioritaire.
 export async function recoverHistory({load,write,allowed,read,initial,deep=false,at=Date.now()}){
   const since=historySince(deep?{...initial,bambuRequest:true}:initial,at);
-  const result=await read(since);
+  const result=await read(since,previewedJobs(initial));
   if(!result?.ok)throw Error(result?.error||"extension");
+  const uploaded=new Map();
   for(let i=0;i<2;i++){
     const fresh=await load();
     if(!fresh?.rev||!allowed())throw Error("busy");
     if(!deep&&Date.parse(fresh.db.bambuSync?.at)>=at&&!fresh.db.bambuRequest)return fresh;
-    const db=mergeBambu(fresh.db,result,since,at);
+    const previews=new Map();
+    const db=mergeBambu(fresh.db,result,since,at,previews);
+    // Ne jamais écrire les octets bruts dans le coffre JSON. Une relecture
+    // après conflit recalcule les associations et réutilise les fichiers envoyés.
+    for(const [id,png] of previews){
+      if(!allowed())throw Error("busy");
+      if(!uploaded.has(png))uploaded.set(png,await savePreview(png));
+      const preview=uploaded.get(png);
+      if(!preview)continue;
+      const index=db.journal.findIndex(r=>r.id===id);
+      const {previewFromClip,...row}=db.journal[index];
+      db.journal[index]={...row,preview};
+      db.bambuSync.previews=(db.bambuSync.previews||0)+1;
+    }
+    if(!allowed())throw Error("busy");
     db.bambuSync.mode=deep||initial.bambuRequest?"manual":"auto";
     if(fresh.db.bambuRequest&&fresh.db.bambuRequest!==initial.bambuRequest)db.bambuRequest=fresh.db.bambuRequest;
     try{
