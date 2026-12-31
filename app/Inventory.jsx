@@ -91,8 +91,8 @@ function DateLine({o,catalog}){
 function Detail({x,catalog,setPack,visit,advanced}){
   const {rows,best,discounts,selected}=compareOffers(catalog,x),k=x.key
   const [msg,tell]=useState('')
-  function choose(price,count){
-    setPack(k,{price,count})
+  function choose(price,count,ref){
+    setPack(k,{price,count,ref})
     tell('Tarif repris dans le plan. Enregistre pour le conserver.')
   }
   return <>
@@ -105,6 +105,7 @@ function Detail({x,catalog,setPack,visit,advanced}){
     <div className="iv-selected"><span>Tarif du plan <b>{costLabel(k,x.rate).join(' / ')}</b></span>
       <button type="button" className="sr-link" onClick={advanced}>Régler le coût <ArrowRight size={16}/></button>
     </div>
+    {x.warn&&<small className="sr-warning">{x.warn}</small>}
     <div role="status">{msg&&<small className="sr-gain">{msg}</small>}</div>
     {!!discounts.length&&<div className="iv-ladder">
       <b>{discounts.some(o=>o.real)?'Prix de gros':'Lots plus grands'}</b>
@@ -127,7 +128,7 @@ function Detail({x,catalog,setPack,visit,advanced}){
         <div>{o===best&&<strong className="sr-gain">Meilleur prix unitaire</strong>}
           <Price id={k} o={o}/><small>{money(o.price)} pour {o.lot}</small>
           {o.brushes?<button type="button" className="sr-link" onClick={()=>visit('basket')}>Voir le lot combiné <ArrowRight size={14}/></button>:
-          <button type="button" className="btn" aria-pressed={selected===o} disabled={o.market?.out} onClick={()=>choose(o.price,o.count)}>
+          <button type="button" className="btn" aria-pressed={selected===o} disabled={o.market?.out} onClick={()=>choose(o.price,o.count,o.ref)}>
             {o.market?.out?'En rupture':selected===o?<><Check size={14}/>Retenu</>:'Utiliser ce prix'}</button>}
         </div>
       </div>

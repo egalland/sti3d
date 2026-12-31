@@ -164,13 +164,19 @@ test('un coffret en volume utilise le calendrier de sa fête et une seule caisse
   assert.equal(validatePrefs(alt,c),alt)
   assert.throws(()=>validatePrefs({kit:{boxMode:'nope'}},c))
   assert.equal(catalogAssets(c).get(mini.forms[1].file),'bol.stl')
-  const compact={file:file(91,'pdf'),height:44}
+  const compact={file:file(91,'pdf'),height:44,sealed:file(99,'webp'),packedNote:'Palette à part',fillNote:'Pots dans la boîte'}
   const a4={...mini,fitting:{compact,gift:{file:file(92,'pdf'),height:46}}}
   const other={...mini,key:'essai',name:'Autre coffret',occasion:'easter',one:plate(96,10),lot:plate(97,29)}
   const giftTrial={...plate(98,20),products:[mini.key,other.key]}
   const both={...c,products:[...catalog.products,a4,other],giftTrial}
   const assets=catalogAssets(both)
   assert.equal(assets.get(compact.file),'coffret-calage-rectangle-a4.pdf')
+  assert.equal(assets.get(compact.sealed),'coffret-rectangle-palette.webp')
+  for(const invalid of [{sealed:file(11,'stl')},{packedNote:''},{fillNote:'x'.repeat(221)}]){
+    const fitting={compact:{...compact,...invalid}}
+    assert.throws(()=>catalogAssets({...c,products:[...catalog.products,{...mini,fitting}]}))
+  }
+  assert.throws(()=>catalogAssets({...c,products:[...catalog.products,{...mini,sampleRibbon:'1234567890abcdef'}]}))
   assert.equal(assets.get(a4.fitting.gift.file),'coffret-calage-carre-a4.pdf')
   assert.equal(assets.get(giftTrial.file),'essai-coffrets.3mf')
   for(const fitting of [{},null,{compact:{...compact,height:0}},{compact:{...compact,file:file(91,'webp')}},{bad:compact}]){

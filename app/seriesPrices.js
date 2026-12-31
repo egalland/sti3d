@@ -9,7 +9,7 @@ const cent=n=>Number.isFinite(n)&&n>0&&n<=1000&&Math.abs(n*100-Math.round(n*100)
 export const validRef=x=>typeof x==='string'&&/^[a-f0-9]{16}$/.test(x)
 
 function each(catalog,visit){
-  for(const [k,list] of Object.entries(catalog.offers))for(const offer of list)visit(k,offer,catalog.asOf)
+  for(const [k,list] of Object.entries(catalog.offers))for(const offer of list)visit(k,offer,offer.checked??catalog.asOf)
   for(const o of catalog.baskets?.offers||[])visit(o.key,o,catalog.baskets.checked)
   for(const o of catalog.easter?.tiers||[])if(o.min>1)visit('sealed',o,catalog.asOf,catalog.offers.sealed[0])
 }

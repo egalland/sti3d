@@ -23,7 +23,7 @@ const date=d=>shortDate(d+'T12:00:00Z')
 const shopLink=(o,text)=><a className="sr-link" {...outside} href={o.url}>{text||supplier(o.url)}<ArrowUpRight size={14}/></a>
 
 function Offer({x,o,setPack}){
-  const k=x.key,selected=x.count===o.count&&x.price===o.price
+  const k=x.key,selected=x.offer===o&&x.price===o.price&&!o.market?.out
   const estimate=requirement({...o,stock:x.stock,rate:o.price/o.count},x.required)
   return <div className="sr-offer">
     <div>{shopLink(o,o.name)}
@@ -31,7 +31,7 @@ function Offer({x,o,setPack}){
       {!!estimate.packs&&<small>Pour couvrir le besoin, {lots(estimate.packs)} à {money(estimate.buy)} au total</small>}
       {o.note&&<small className="sr-warning">{o.note}</small>}
     </div>
-    <button disabled={o.market?.out||!!o.brushes} aria-pressed={selected} onClick={()=>setPack(k,{count:o.count,price:o.price})}>
+    <button disabled={o.market?.out||!!o.brushes} aria-pressed={selected} onClick={()=>setPack(k,{count:o.count,price:o.price,ref:o.ref})}>
       {o.market?.out?'En rupture':o.brushes?'Panier combiné':selected?'Retenu':'Choisir'}</button>
   </div>
 }

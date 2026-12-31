@@ -6,7 +6,11 @@
 .sg-stage{align-self:start}
 .sg-stage>.sr-chips{justify-content:center}
 .sg-guide{display:grid;justify-items:start;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
-.sg-guide small,.sg-test small{display:block;color:var(--muted);line-height:1.45}
+.sg-guide small,.sg-test small,.sg-recipe small{display:block;color:var(--muted);line-height:1.45}
+.sg-recipe{display:grid;gap:7px;min-width:0}
+.sg .sg-recipe .sg-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sg .sg-recipe .sg-forms button{height:auto;white-space:normal;line-height:1.25;min-width:0}
+.sg .sg-guide .sr-warning{color:var(--ink);font-weight:550}
 .sg-test small{margin-top:5px}
 .sg-stage>img{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;aspect-ratio:1;border-radius:16px;background:var(--wash)}
 .sg-stage .sr-view{margin:0}

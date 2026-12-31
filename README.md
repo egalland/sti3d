@@ -1,6 +1,6 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v41** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v42** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Pièces, plateaux et tags
 
@@ -59,6 +59,8 @@ L’onglet **Fournitures** s’ouvre sur le **Stock virtuel**. Le catalogue priv
 - **Besoins du plan** (`?vue=plan#supplies`) regroupe les besoins et déduit les réserves. Les tarifs saisis et les quantités en stock restent indépendants des relevés. **Paniers livrés** conserve le comparatif de l’atelier et ses frais de port. Les articles de présentation des coffrets relèvent du plan des séries.
 - **À produire en série → Coffrets 3D** (`?serie=coffrets#series`) montre les objets debout, le coffret garni et le volume de chaque modèle. Les vues interactives utilisent les STL et les projets 3MF du catalogue privé. Le téléchargement ne commande aucune impression.
 - Dans la vue **Coffret**, le gabarit A4 suit le format de boîte choisi. Les contours correspondent aux objets en position de transport. Imprimer à 100 % et contrôler le trait de référence avant de tester le calage et la fermeture. Dans **Plateaux 3D**, le plateau d’essai regroupe les modèles de plusieurs coffrets pour les tester en un lancement. Il reste indépendant des quantités enregistrées et du stock. Ces options apparaissent quand le catalogue privé fournit les fichiers correspondants.
+- Dans **Fournitures**, le choix d’une offre conserve sa référence, y compris lorsque deux coloris ont le même prix et la même quantité. Un nouveau relevé ne remplace pas le tarif enregistré. La liste d’achats signale les écarts et garde le lien de la variante choisie. Chaque nouvelle référence démarre son propre historique.
+- Quand les deux montages sont fournis, **Palette emballée** et **Godets maison** affichent la position des accessoires et recalculent les besoins pour tous les kits. Vérifier la place du pinceau, des pots fermés et de la palette conditionnée à l’aide du gabarit. Si le ruban représenté est indisponible, la fiche le signale sans modifier les réserves.
 - Choisir le format de présentation commun aux coffrets, puis les palettes prêtes ou les pots à remplir. Les coûts distinguent la boîte de présentation, le ruban, la frisure, la caisse extérieure, les protections et l’envoi au client. Le port fournisseur par défaut inclut la part de livraison du lot de boîtes. Un montant manuel remplace ce total. Vérifier les cotes intérieures, le calage, l’adhérence de la peinture et le poids du colis sur un prototype.
 - Les fêtes ont des dates limites indépendantes. Les anciens kits restent accessibles dans **Essais à plat**. Aucune vente n’est déduite d’une image ou d’une vidéo. Sans comparable admissible, un objectif manuel est nécessaire.
 

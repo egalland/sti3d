@@ -1,4 +1,4 @@
-import {supplier,packLabel,rateLabel} from './seriesSupplies.js'
+import {supplier,packLabel,rateLabel,offerFor} from './seriesSupplies.js'
 
 // Afficher le prix normalisé, tout en conservant la taille et la valeur du lot.
 // Les paliers d'un vendeur sont distincts des lots concurrents plus grands.
@@ -31,7 +31,7 @@ export function compareOffers(catalog,line){
   const volume=available.filter(o=>available.some(q=>o.count>q.count&&o.rate<q.rate))
     .map(o=>({...o,real:available.some(q=>o.url===q.url&&o.count>q.count&&o.rate<q.rate),shop:shop(o)}))
   const discounts=[...tiers,...volume].sort((a,b)=>Number(b.real)-Number(a.real)||a.rate-b.rate||a.price-b.price)
-  const selected=rows.find(o=>!o.market?.out&&!o.brushes&&o.count===line.count&&o.price===line.price)
+  const selected=offerFor(available.filter(o=>o.price===line.price),line)
   return {rows,best,discounts,selected}
 }
 export function supplyPage(search){

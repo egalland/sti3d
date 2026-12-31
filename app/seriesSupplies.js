@@ -68,6 +68,13 @@ function cheaperPack(offers,tiers,line){
   return best
 }
 
+// Le tarif saisi reste celui du plan. Deux variantes de même prix peuvent avoir des liens différents.
+export function offerFor(offers,line){
+  if(line.ref)return offers.find(o=>!o.brushes&&o.ref===line.ref&&o.count===line.count)
+  const matches=offers.filter(o=>!o.brushes&&o.count===line.count&&o.price===line.price)
+  return matches.find(o=>!o.market?.out)||matches[0]
+}
+
 // Le besoin est déjà regroupé par référence dans le plan des séries.
 // Les outils sont ajoutés à la liste d’achat, jamais à la marge par article.
 export function supplies(catalog,plan,need){
@@ -76,10 +83,11 @@ export function supplies(catalog,plan,need){
     const v=plan.packing[key],tool=isTool(key)
     const result=requirement(v,tool?v.target||0:wanted.get(key)||0)
     const offers=[...catalog.offers[key],...(catalog.baskets?.offers||[]).filter(o=>o.key===key)]
-    const tier=key==='sealed'&&v.count===1?catalog.easter.tiers.find(t=>t.price===v.price):null
-    const offer=offers.find(o=>!o.brushes&&o.count===v.count&&o.price===v.price)||(tier?offers[0]:null)
+    const tier=!v.ref&&key==='sealed'&&v.count===1?catalog.easter.tiers.find(t=>t.price===v.price):null
+    const offer=offerFor(offers,v)||(tier?offers[0]:null)
     const search=terms([label,titles[key],supplyNames[key],hints[key],...offers.map(o=>o.name+' '+supplier(o.url))].join(' '))
     const warn=offer?.market?.out?'Cette référence est en rupture. Choisis une offre disponible.':
+      v.ref&&offer?.price!==v.price?'Le tarif enregistré diffère du dernier relevé. Vérifie le prix avant de commander.':
       tier&&result.packs>0&&tier.min>result.packs?'Prix à partir de '+tier.min+' palettes. Vérifie le palier avant de commander.':''
     const cheaper=cheaperPack(offers,key==='sealed'?catalog.easter.tiers:[],result)
     return {key,group:id,tool,...result,offers,offer,tier,warn,search,cheaper}

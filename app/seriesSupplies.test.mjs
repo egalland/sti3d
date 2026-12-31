@@ -20,6 +20,27 @@ const plan=(prefs={},catalog=c)=>scenarios(catalog,db,validatePrefs(prefs,catalo
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' ≠ '+y)
 const get=(rows,key)=>rows.find(r=>r.key===key)
 
+test('mémoriser le fournisseur et la couleur en cas de tarifs identiques, y compris au prochain relevé',()=>{
+  const first={...offer(5,10),ref:'a'.repeat(16)},other={...offer(5,10,'autre'),ref:'b'.repeat(16)}
+  const data={...c,offers:{...c.offers,switch:[first,other]}}
+  const saved={packing:{switch:{price:5,count:10,ref:other.ref,stock:3}}}
+  const report=prefs=>supplies(data,plan(prefs,data),[{key:'switch',required:4}])
+  const picked=prefs=>get(report(prefs).lines,'switch')
+  assert.equal(picked().offer,first)
+  assert.equal(picked(saved).offer,other)
+  assert.equal(picked(saved).stock,3)
+  assert.ok(orderText(report(saved),'Projet',c.asOf).includes(other.url))
+  for(const patch of [{ref:'c'.repeat(16)},{ref:1},{ref:undefined},{count:2},{price:-1}])
+    assert.throws(()=>plan({packing:{switch:{...saved.packing.switch,...patch}}},data))
+  assert.throws(()=>plan({packing:{ring:saved.packing.switch}},data))
+  other.price=6
+  assert.equal(picked(saved).offer,other)
+  assert.equal(picked(saved).buy,5)
+  assert.match(picked(saved).warn,/tarif enregistré/)
+  other.market={out:true}
+  assert.match(picked(saved).warn,/rupture/)
+})
+
 test('Les achats pour une pièce, le plateau et plusieurs modèles utilisent les mêmes tarifs',()=>{
   const s=plan(),a=batch(s,s.products[0],1),b=batch(s,s.products[1],1)
   const lot=batch(s,s.products[0],5),global=basket(s,[a,b]),combo=mixedBatch(s,mix)

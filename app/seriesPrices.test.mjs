@@ -12,6 +12,19 @@ const catalog={asOf:day,offers:{switch:[offer('a'),offer('b',14,14)],sealed:[off
 const update=(status,price,ref='a',method='site')=>({ref:ref.repeat(16),status,method,...(price===undefined?{}:{price})})
 const record=(before,...items)=>priceHistory(catalog,before,{date:next,items},next)
 
+test('une nouvelle offre commence le jour de son premier relevé sans modifier les précédentes',()=>{
+  const early=offer('a'),late={...offer('f'),checked:next}
+  const c={asOf:day,offers:{switch:[early,late]}}
+  assert.equal(priceTargets(c).get(late.ref).baseDate,next)
+  const h=priceHistory(c,null,{date:day,items:[update('ok',4)]},day)
+  assert.throws(()=>priceHistory(c,h,{date:day,items:[update('ok',3,'f')]},day))
+  const now=priceHistory(c,h,{date:next,items:[update('ok',4.2,'f')]},next)
+  const priced=pricedCatalog(c,now,next)
+  assert.deepEqual(priced.offers.switch.map(o=>o.market.history),[[{day,price:4}],[{day:next,price:4.2}]])
+  assert.equal(priced.monitor.changes,0)
+  assert.throws(()=>priceTargets({asOf:day,offers:{switch:[{...late,checked:'incorrect'}]}}))
+})
+
 test('distinguer les conditionnements et les paliers, sans exposer de stock',()=>{
   const targets=priceTargets({...catalog,stock:{private:true}})
   assert.equal(targets.size,5)

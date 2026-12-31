@@ -7,12 +7,13 @@ import {parisDay,validDay} from './market.js'
 import {batch,basket,maxUnits,mixedBatch,pilotBatch,scenarios,stockResult,suggestion} from './seriesPlan.js'
 import {Egg,Palette,Gift} from 'lucide-react'
 import {paintOptions,parcelOptions,isEaster,freight,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
-import {rateLabel,sizeLabel} from './seriesSupplies.js'
+import {rateLabel,sizeLabel,offerFor,packLabel} from './seriesSupplies.js'
 import Field,{AttachmentDose} from './SeriesField.jsx'
 import Supplies from './Supplies.jsx'
 import './series.css'
 import './coffrets.css'
 
+const inPlan=(offers,s,o)=>!o.market?.out&&s.price===o.price&&offerFor(offers,s)===o
 const outside={target:'_blank',rel:'noreferrer noopener'}
 const asset=file=>'/api/series?asset='+file
 const qty=(n,noun='article')=>fmt(n,0)+' '+noun+(n>1?noun.endsWith('eau')?'x':'s':'')
@@ -155,13 +156,13 @@ function Materials({row,shown,catalog,setPack,plan}){
         <small>{p.kit?'Boîtes comprises. ':''}Hors port fournisseur. Les lots sont partagés entre les modèles du plan.</small>
       </div></div>
       <Disclosure title="Prix d’achat et réserve" extra="Lot ou unité">
-        <p>Tarifs relevés le {date(catalog.asOf)}. Renseigne ton stock pour déduire ce que tu as déjà. La disponibilité, la livraison et la compatibilité sont à vérifier.</p>
+        <p>Renseigne ton stock pour déduire ce que tu as déjà. Les dates de contrôle et l’historique sont dans Fournitures. Vérifie le port et la compatibilité.</p>
         {shown.supply.map(s=><div className="sr-offers" key={s.key}><b>{names[s.key]}</b>
           {catalog.offers[s.key].map(o=><div className="sr-offer" key={o.ref||o.url+o.count}>
             <div><a className="sr-link" href={o.url} {...outside}>{o.name}<ArrowUpRight size={14}/></a>
               <small>{money(o.price)} pour {amountOf(s,o.count)}{s.key==='paint'?', six teintes':o.count>1?' · '+supplyRate({key:s.key,rate:o.price/o.count}):''}</small>
               {o.note&&<small>{o.note}</small>}</div>
-            <button type="button" className="btn" disabled={o.market?.out} aria-pressed={o.count===s.count&&o.price===s.price} onClick={()=>setPack(s.key,{count:o.count,price:o.price})}>{o.market?.out?'Indisponible':o.count===s.count&&o.price===s.price?'Retenu':'Simuler'}</button>
+            <button type="button" className="btn" disabled={o.market?.out} aria-pressed={inPlan(catalog.offers[s.key],s,o)} onClick={()=>setPack(s.key,{count:o.count,price:o.price,ref:o.ref})}>{o.market?.out?'Indisponible':inPlan(catalog.offers[s.key],s,o)?'Retenu':'Simuler'}</button>
           </div>)}
           <div className="sr-fields sr-three">
             <Field label="Prix du lot" unit="€" value={s.price} onChange={price=>setPack(s.key,{price})}/>
@@ -313,8 +314,8 @@ function Paint({row,plan,catalog,setKit,setPack}){
     </div>
     <p>En vrac pour {qty(n,'kit')}, prévoir <b>{fmt(calc.dose*n,4)} ml de chaque couleur</b> avec surplus, soit {fmt(calc.dose*n*6,4)} ml au total et {n*6} godets. Un jeu de six flacons de {fmt(a.paint.count)} ml couvre environ {qty(calc.perSet,'kit')} si les teintes sont utilisées à parts égales.</p>
     {catalog.offers.paint.length>1&&<div className="sr-chips" aria-label="Formats de peinture">
-      {catalog.offers.paint.map(x=><button key={x.url} aria-pressed={a.paint.count===x.count&&a.paint.price===x.price}
-        onClick={()=>setPack('paint',{count:x.count,price:x.price})}>6 × {fmt(x.count)} ml · {money(x.price)}</button>)}
+      {catalog.offers.paint.map(x=><button key={x.url} aria-pressed={inPlan(catalog.offers.paint,a.paint,x)}
+        onClick={()=>setPack('paint',{count:x.count,price:x.price,ref:x.ref})}>6 × {fmt(x.count)} ml · {money(x.price)}</button>)}
     </div>}
     <div className="sr-charge"><ShoppingBag size={21}/><div>
       <b>Achats de peinture pour {qty(n,'kit')}</b>
@@ -476,6 +477,10 @@ function GiftView({row,plan,catalog,setKit}){
   const {crinkle,ribbon,mode,boxMode}=plan.kit
   const compact=boxMode==='compact',port=freight(catalog,plan.kit)
   const guide=p.fitting?.[compact?'compact':'gift']
+  const filled=mode==='bulk'
+  const display=!filled&&guide?.sealed?guide.sealed:(compact?p.compact:p.packed)
+  const ribbonOffer=p.sampleRibbon&&catalog.offers.ribbon.find(o=>o.ref===p.sampleRibbon)
+  const spare=p.spareRibbon&&catalog.offers.ribbon.find(o=>o.ref===p.spareRibbon&&o.market?.status==='ok'&&!o.market.out)
   const sets=[['packed','Coffret'],['models','Objets debout'],['rotate','Tourner en 3D']]
   const wrapping=one.supply.filter(t=>['filler','ribbon','gift','compact','outer'].includes(t.key)).reduce((acc,t)=>acc+t.cost,plan.kit.protection)
   return <section className="sg" aria-label="Présentation du coffret">
@@ -483,11 +488,20 @@ function GiftView({row,plan,catalog,setKit}){
       <div className="sr-chips">{sets.map(([id,label])=><button type="button" key={id}
         aria-pressed={id===view||id==='rotate'&&!!form} onClick={()=>pick(id)}>{label}</button>)}</div>
       {view==='rotate'||form?<TrayView figure key={view} tray={single||p.one}/>:
-        <img key={view} alt={p.name+(view==='models'?' · objets debout avant peinture':' · simulation avec fenêtre, ruban et calage')}
-          src={asset(view==='packed'?(compact?p.compact:p.packed):p.img)}/>}
+        <img key={view} alt={p.name+(view==='models'?' · objets debout avant peinture':
+          guide?.sealed?(filled?' · les six godets dans le coffret':' · la palette emballée à côté du coffret'):' · simulation avec fenêtre, ruban et calage')}
+          src={asset(view==='packed'?display:p.img)}/>}
+      {view==='packed'&&guide?.sealed&&<div className="sg-recipe">
+        <div className="sr-chips sg-forms" role="group" aria-label="Préparation commune à tous les kits">
+          <button type="button" aria-pressed={!filled} onClick={()=>setKit({mode:'sealed'})}>Palette emballée</button>
+          <button type="button" aria-pressed={filled} onClick={()=>setKit({mode:'bulk'})}>Godets maison</button>
+        </div>
+        <small aria-live="polite">{filled?guide.fillNote:guide.packedNote}</small>
+      </div>}
       {view==='packed'&&guide&&<div className="sg-guide">
         <DownloadFile file={guide.file}>Gabarit {compact?'rectangle':'carré'} · PDF A4</DownloadFile>
         <small>Imprimer à 100 %. Prévoir {fmt(guide.height,1)} mm de hauteur avec le calage simulé. Mesurer l’intérieur de la boîte.</small>
+        {ribbonOffer?.market?.out&&<small className="sr-warning">Ruban du visuel indisponible · {ribbonOffer.name}. {spare?<><a className="sr-link" {...outside} href={spare.url}>{spare.name}<ArrowUpRight size={13}/></a> à {money(spare.price)} pour {packLabel('ribbon',spare.count)} hors port. Choix dans Fournitures.</>:'Vérifier le coloris choisi dans Fournitures.'}</small>}
       </div>}
       {form&&<div className="sr-between"><b>{form.name} · {form.mm.map(n=>fmt(n,1)).join(' × ')} mm</b>
         <DownloadFile file={form.file}>Télécharger le STL</DownloadFile></div>}
@@ -515,7 +529,7 @@ function GiftView({row,plan,catalog,setKit}){
         <button type="button" aria-pressed={compact} onClick={()=>{setKit({boxMode:'compact'});pick('packed')}}>Rectangle · 20,3 × 15,2 cm</button>
         <button type="button" aria-pressed={!compact} onClick={()=>{setKit({boxMode:'gift'});pick('packed')}}>Carré · 20 × 20 cm</button>
       </div>}
-      <p>6 couleurs {mode==='bulk'?'à doser':'en palette'}, 1 pinceau court et 1 boîte à fenêtre de {compact?'20,3 × 15,2':'20 × 20'} × 5 cm. Prévoir {fmt(crinkle)} g de frisure, {fmt(ribbon)} cm de satin et un carton extérieur de 25 × 25 × 10 cm.</p>
+      <p>6 couleurs {mode==='bulk'?'à doser':'en palette'}, 1 pinceau et 1 boîte à fenêtre de {compact?'20,3 × 15,2':'20 × 20'} × 5 cm. Prévoir {fmt(crinkle)} g de frisure, {fmt(ribbon)} cm de satin et un carton extérieur de 25 × 25 × 10 cm.</p>
       {port&&<small>Format commun aux quatre coffrets. <a className="sr-link" {...outside} href={port.url}>Port des boîtes <ArrowUpRight size={13}/></a> estimé à {money(port.fee)} pour {port.count} boîtes, soit {money(port.each)} par coffret. Pris en compte dans le port fournisseur par défaut. Un montant saisi le remplace.</small>}
       <small>Rendu des fichiers d’impression. Essayer le calage, la peinture et la fermeture du colis, puis le peser pour ajuster les frais de port. Les marges supposent toutes les pièces vendues.</small>
       <div className="sr-links"><DownloadFile file={p.one.file}>Essai · 1 coffret</DownloadFile>
@@ -655,7 +669,7 @@ function Workshop({db,source,refresh,supplies}){
     filter==='season'?p.seasonal&&!isEaster(p):true)
   const row=visible.find(x=>x.p.key===selected)||visible[0]
   const kit=!!row?.p.kit,gift=row?.p.kit==='gift',easter=!!row&&isEaster(row.p),period=easter?catalog.easter:catalog
-  const setPack=(k,values)=>set(['packing',k],values)
+  const setPack=(k,values)=>set(['packing',k],('price' in values||'count' in values)?{ref:undefined,...values}:values)
   function family(id){
     setFilter(id)
     if(catalog.easter){

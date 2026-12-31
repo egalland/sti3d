@@ -2,7 +2,7 @@ import {validDay} from './market.js'
 import {parts,maxUnits,pricedKeys} from './seriesPlan.js'
 import {attachments,isTool,unitFor} from './seriesKits.js'
 import {basketKeys} from './seriesBaskets.js'
-import {priceTargets} from './seriesPrices.js'
+import {priceTargets,validRef} from './seriesPrices.js'
 
 const check=(condition,error='Données de série invalides.')=>{if(!condition)throw Error(error)}
 const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
@@ -108,12 +108,18 @@ export function catalogAssets(catalog){
           check(key(x.key)&&text(x.name,48)&&list(x.mm,3,3)&&x.mm.every(n=>money(n,250)&&n>0))
           record(x.file,x.key,'stl')
         }
+        for(const ref of [p.sampleRibbon,p.spareRibbon])if(ref!==undefined)check(validRef(ref)&&catalog.offers.ribbon.some(o=>o.ref===ref))
         if(p.fitting!==undefined){
           check(object(p.fitting)&&Object.keys(p.fitting).length>0)
           for(const [format,guide] of Object.entries(p.fitting)){
             check(['gift','compact'].includes(format)&&catalog.offers[format]&&object(guide)&&
               money(guide.height,250)&&guide.height>0)
-            record(guide.file,p.key+'-calage-'+(format==='compact'?'rectangle':'carre')+'-a4','pdf')
+            const shape=format==='compact'?'rectangle':'carre'
+            record(guide.file,p.key+'-calage-'+shape+'-a4','pdf')
+            if(guide.sealed!==undefined){
+              check(text(guide.packedNote,220)&&text(guide.fillNote,220))
+              record(guide.sealed,p.key+'-'+shape+'-palette','webp')
+            }
           }
         }
         record(p.packed,p.key+'-coffret','webp')
@@ -185,6 +191,8 @@ export function validatePrefs(prefs,catalog){
   const keys=pricedKeys(catalog)
   check(object(inventory)&&Object.keys(inventory).every(k=>keys.includes(k)))
   for(const [k,entry] of Object.entries(inventory))picks(entry,{
+    ref:id=>validRef(id)&&[...catalog.offers[k],...(catalog.baskets?.offers||[]).filter(o=>o.key===k)]
+      .some(o=>o.ref===id&&!o.brushes&&entry.count===o.count&&amount(entry.price)),
     count:n=>integer(n,10000,1),price:amount,stock:n=>measure(k,n),target:n=>isTool(k)&&integer(n,10000)
   })
   const products=prefs.products||{}
