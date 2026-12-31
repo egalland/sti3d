@@ -1,6 +1,12 @@
-# Strate 3D
+# STI3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v43** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v44** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Passage de Strate 3D à STI3D
+
+La v44 adopte le nom **STI3D** et le renard en forme de S. La navigation, la page de connexion et l’enseigne de la galerie utilisent les tracés vectoriels de `app/brand.js`. L’onglet utilise une variante simplifiée.
+
+L’adresse, les comptes et les données restent inchangés. Les sauvegardes `.strate` existantes restent compatibles. Les nouveaux exports portent le nom STI3D. Le relais Windows, ses dossiers et l’extension MakerWorld conservent leur nom d’installation Strate 3D. Aucune réassociation de l’imprimante n’est nécessaire.
 
 ## Changer une bobine dans Filaments
 
@@ -8,9 +14,9 @@ En haut de **Filaments**, ouvrir **EXT** ou un emplacement de l’AMS et choisir
 
 Pour suivre la bobine externe, ouvrir **EXT** et sélectionner le **profil Bambu** dont la pastille et le code couleur correspondent au porte-bobine utilisé. Activer ensuite **Auto EXT**. Sur les machines qui transmettent deux profils externes, un ancien profil peut rester affiché. Seule l’entrée choisie est suivie. Un changement d’entrée désactive Auto EXT jusqu’à sa réactivation. Le réglage automatique de l’AMS reste indépendant.
 
-Le relais du PC peut mettre le stock à jour même si le navigateur est fermé. Après deux relevés récents distincts et concordants, Strate associe la seule bobine en réserve dont la matière est compatible et la couleur identique. Un doublon, une nuance proche ou un conflit avec l’AMS demande un choix manuel. Deux bobines de même profil sont indiscernables pour la machine.
+Le relais du PC peut mettre le stock à jour même si le navigateur est fermé. Après deux relevés récents distincts et concordants, STI3D associe la seule bobine en réserve dont la matière est compatible et la couleur identique. Un doublon, une nuance proche ou un conflit avec l’AMS demande un choix manuel. Deux bobines de même profil sont indiscernables pour la machine.
 
-Le relais lit le profil réglé dans Bambu. Un changement de stock dans Strate ne commande ni l’imprimante ni le chargement du filament. Les règles de décompte des impressions restent inchangées.
+Le relais lit le profil réglé dans Bambu. Un changement de stock dans STI3D ne commande ni l’imprimante ni le chargement du filament. Les règles de décompte des impressions restent inchangées.
 
 ## Pièces, plateaux et tags
 
@@ -166,7 +172,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir [Strate 3D en local](http://127.0.0.1:5173/). Le démarrage prépare les polices, les archives et la configuration locale. Il applique les migrations D1. Les redémarrages conservent les données dans `.wrangler/state`. Le mode de développement dispense de l’authentification du propriétaire. Garder son serveur sur l’interface de boucle locale.
+Ouvrir [STI3D en local](http://127.0.0.1:5173/). Le démarrage prépare les polices, les archives et la configuration locale. Il applique les migrations D1. Les redémarrages conservent les données dans `.wrangler/state`. Le mode de développement dispense de l’authentification du propriétaire. Garder son serveur sur l’interface de boucle locale.
 
 Les essais du site fonctionnent sans imprimante ni compte Codex. L’adresse des modules externes est fictive par défaut. Pour les utiliser, suivre le [guide de configuration d’une instance privée](Maintenance.md).
 
@@ -201,9 +207,9 @@ Une instance réservée au propriétaire peut recevoir un petit CSV initial dans
 
 L’[agent Windows](bridge/Lire-moi.md) utilise Python 3.13 et le certificat fourni par Bambu Studio pour écouter les rapports MQTT locaux en lecture seule. La disponibilité des états dépend de l’imprimante et du micrologiciel. Le code LAN reste sur le PC. Le [relais Windows](pc/README.md) peut transmettre le suivi en direct à l’instance privée.
 
-Dans le profil Brave relié, garder un onglet Strate ouvert et les sessions Strate et MakerWorld connectées. L’agent transmet les relevés au journal toutes les 20 secondes. À l’ouverture du site, au retour dans l’onglet ou à l’entrée dans Journal ou Imprimante, Strate vérifie aussi l’historique Bambu. Les retours dans la même minute sont regroupés et les autres onglets sont prévenus dès l’enregistrement.
+Dans le profil Brave relié, garder un onglet STI3D ouvert et les sessions STI3D et MakerWorld connectées. L’agent transmet les relevés au journal toutes les 20 secondes. À l’ouverture du site, au retour dans l’onglet ou à l’entrée dans Journal ou Imprimante, STI3D vérifie aussi l’historique Bambu. Les retours dans la même minute sont regroupés et les autres onglets sont prévenus dès l’enregistrement.
 
-Après une fin ou un arrêt enregistré, la première vérification est prévue à partir de 15 secondes. Si Bambu tarde à publier les détails, Strate réessaie à 1 min 30 puis 5 min. Les échéances sont calculées à partir du journal enregistré, même en cas de fermeture de l’onglet. Un contrôle toutes les 30 minutes complète ce suivi. Le journal distingue les vérifications automatiques des demandes manuelles. Les poids et répartitions ajoutés à une réussite existante sont comptés comme mises à jour. Le fil externe et les correspondances incertaines restent à vérifier.
+Après une fin ou un arrêt enregistré, la première vérification est prévue à partir de 15 secondes. Si Bambu tarde à publier les détails, STI3D réessaie à 1 min 30 puis 5 min. Les échéances sont calculées à partir du journal enregistré, même en cas de fermeture de l’onglet. Un contrôle toutes les 30 minutes complète ce suivi. Le journal distingue les vérifications automatiques des demandes manuelles. Les poids et répartitions ajoutés à une réussite existante sont comptés comme mises à jour. Le fil externe et les correspondances incertaines restent à vérifier.
 
 PC éteint, le direct s’interrompt. Au retour, l’[extension MakerWorld](extension/README.md) peut compléter les travaux présents dans l’historique Bambu si le navigateur est relié et les sessions ouvertes. **Synchroniser Bambu** relit les 30 derniers jours. Une impression absente de cet historique reste à renseigner dans le journal.
 

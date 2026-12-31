@@ -16,7 +16,7 @@ export function Usage({totals,runs,jump}){
   const quote=t=>'"'+String(t??'').replace(/^\s*[=+@-]/,"'$&").replace(/"/g,'""')+'"'
   const csv=[['date','projet','plateau','controle','etat','entree','sortie','dont_cache','secondes','id'],...runs.map(r=>[new Date(r.stamp).toISOString(),r.project,r.part,kinds[r.kind],activity[r.state],r.usage?.input,r.usage?.output,r.usage?.cached,r.usage?.seconds,r.id])]
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
-  a.download='Strate-3D-Codex-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  a.download='STI3D-Codex-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
  return <div className="at-panel at-report">
    <div className="at-row"><h2>Bilan Codex</h2><button className="btn small" disabled={!runs.length} onClick={download}>Exporter en CSV</button></div>

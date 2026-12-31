@@ -1,13 +1,14 @@
-/* Strate — trame commune de l’atelier */
+/* STI3D — trame commune de l’atelier */
 html:root{--ink:#191a19;--bg:#fcfcfa;--paper:#fff;--line:#e1e2dd;--wash:#efefeb;--stage:#edede9;--muted:#646661;--accent:#ff5325;--accent-text:#bc3a16;--accent-wash:#feede5;--shade:none;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;--gutter:clamp(20px,4.4vw,86px)}
 html:root[data-theme=dark]{--ink:#f4f4ef;--bg:#141513;--paper:#1c1e1b;--line:#363934;--wash:#292b27;--stage:#2b2e2b;--muted:#abafa7;--accent:#ff632d;--accent-text:#ff986d;--accent-wash:#452f25}
 .studio-page.wrap,.studio-nav .topInner{width:min(calc(100% - var(--gutter)*2),1660px)}
 .studio-nav.top{background:var(--bg);position:relative;z-index:23;border-color:var(--line)}
 .studio-nav .topInner{height:80px;gap:clamp(20px,4vw,84px);justify-content:space-between;flex-wrap:nowrap}
 .studio-nav .brand,.entrance .brand{height:auto;letter-spacing:-.075em;font-size:1.55rem;font-weight:700}
-.studio-nav .brand img,.entrance .brand img{width:32px;height:32px;margin-right:8px;transition:transform .35s ease}
-.studio-nav .brand:hover img{transform:translateY(-3px) rotate(8deg)}
-.studio-nav .brand b,.entrance .brand b{margin-left:4px}
+.workshop-logo{display:block;width:auto;height:38px;flex-shrink:0;color:var(--ink)}
+.entrance .workshop-logo,.loading .workshop-logo{height:50px}
+.studio-nav .workshop-logo{transition:transform .25s ease}
+.studio-nav .brand:hover .workshop-logo{transform:translateY(-2px)}
 .studio-nav .brand .dx-version,.entrance .dx-version{font:500 .78rem/1.1 var(--mono);letter-spacing:-.02em;color:var(--muted);background:none;padding:0 0 0 4px;align-self:flex-start;border:0;margin:3px 0 0 4px}
 .studio-nav.top nav{gap:clamp(17px,2.1vw,38px);height:100%;width:auto;overflow:visible}
 .studio-nav.top nav a{font-size:.92rem;letter-spacing:-.031em;color:var(--muted);font-weight:450;gap:5px}
@@ -87,7 +88,7 @@ html:root[data-theme=dark]{--ink:#f4f4ef;--bg:#141513;--paper:#1c1e1b;--line:#36
   .studio-page.main{padding-top:29px}
   .studio-nav .topInner{height:64px}
   .studio-nav .brand{font-size:1.32rem}
-  .studio-nav .brand img{width:28px;height:28px;margin-right:6px}
+  .studio-nav .workshop-logo{height:32px}
   .studio-nav .brand .dx-version{font-size:.75rem;margin-left:1px}
   .studio-nav .utilities .icon{width:32px;height:34px}
   .studio-nav .machine{padding:7px 10px;margin-right:3px;gap:6px;font-size:.8rem}
@@ -106,7 +107,7 @@ html:root[data-theme=dark]{--ink:#f4f4ef;--bg:#141513;--paper:#1c1e1b;--line:#36
   .studio-nav .brand .dx-version{display:none}
   .studio-nav .utilities{gap:0}
   .studio-nav .machine{margin-right:1px}
-  .studio-nav .brand img{width:25px;height:25px}
+  .studio-nav .workshop-logo{height:29px}
 }
 @media(max-width:340px){.studio-nav .topInner .utilities .machine>span{display:none}.studio-nav .brand{font-size:1.13rem}}
 .entrance .entrance-action{border-radius:100px;transition:background .3s ease,transform .3s ease}

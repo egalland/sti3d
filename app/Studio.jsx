@@ -1,6 +1,7 @@
 'use client'
 import React,{useEffect,useRef,useState,useEffectEvent,useLayoutEffect} from 'react'
-import {Box,ChartNoAxesColumn,Calculator,Settings2,Moon,Sun,Plus,X,LoaderCircle,CloudCheck,Layers3,Menu,BookOpen,Upload,CloudOff} from 'lucide-react'
+import {Box,ChartNoAxesColumn,Calculator,Settings2,Moon,Sun,Plus,X,LoaderCircle,CloudCheck,Menu,BookOpen,Upload,CloudOff} from 'lucide-react'
+import {WorkshopLogo} from './WorkshopLogo.jsx'
 import Collection,{Spool} from './Collection'
 import {loadDb,persist} from './data'
 import {Stock,Record} from './Stock.jsx'
@@ -55,7 +56,7 @@ function Modal({wide,close,children}){
     return ()=>{document.body.style.overflow=old;document.removeEventListener('keydown',key);previous?.focus({preventScroll:true})}
   },[])
   return <div className="shade" onClick={e=>{if(e.target===e.currentTarget)close()}}>
-    <div role="dialog" aria-modal="true" aria-label="Strate 3D" ref={ref} className={'dialog '+(wide?'wide':'')}>
+    <div role="dialog" aria-modal="true" aria-label="STI3D" ref={ref} className={'dialog '+(wide?'wide':'')}>
       <button className="icon closer" onClick={close} title="Fermer" aria-label="Fermer"><X size={20}/></button>{children}
     </div>
   </div>
@@ -174,10 +175,10 @@ export default function Studio(){
     for(const [name,fn] of Object.entries(events))window.addEventListener(name,fn)
     return ()=>{for(const [name,fn] of Object.entries(events))window.removeEventListener(name,fn)}
   },[db,modal])
-  if(!db)return <main className="loading"><img src="/favicon.svg" width="48" height="48" alt=""/><h2>Strate 3D</h2>{error?<><p>{error}</p><button className="btn" onClick={()=>refresh(true)}>Réessayer</button></>:<LoaderCircle className="spin"/>}</main>
+  if(!db)return <main className="loading"><WorkshopLogo/>{error?<><p>{error}</p><button className="btn" onClick={()=>refresh(true)}>Réessayer</button></>:<LoaderCircle className="spin"/>}</main>
   return <>
     <header className="top studio-nav"><div className="wrap topInner">
-      <a className="brand" href="#collection" onClick={()=>openNav(false)}><img src="/favicon.svg" alt="" width="34" height="34"/>Strate <b>3D</b><span title="Version du site" className="dx-version">{versionLabel}</span></a>
+      <a className="brand" href="#collection" onClick={()=>openNav(false)}><WorkshopLogo/><span title="Version du site" className="dx-version">{versionLabel}</span></a>
       <nav id="studio-links" className={navOpen?'is-open':''} aria-label="Navigation principale">
         {pages.map(([key,title,Icon])=><a key={key} href={'#'+key} aria-label={key==='profit'?title:undefined} aria-current={page===key?'page':undefined} onClick={()=>openNav(false)}>
           <Icon size={18}/>{key==='profit'?'Coûts':title}{key==='stock'&&low>0&&<em>{low}</em>}
@@ -207,7 +208,7 @@ export default function Studio(){
       {page==='etsy'&&<Market {...ctx}/>}
       {['series','supplies'].includes(page)&&<Series db={db} supplies={page==='supplies'}/>}
       {page==='printer'&&<details className="dx-legacy"><summary>Importer un ancien relevé local</summary><PrinterPanel db={db} onSnapshot={async live=>{if(dialog.current||!await save(remember(db,live)))throw Error("Non enregistré")}} onRecord={job=>record(undefined,undefined,undefined,job)}/></details>}
-      <footer><span><Layers3 size={15}/> Strate 3D · {versionLabel}</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
+      <footer><span><img src="/favicon.svg?sti3d" alt="" width="19" height="19"/> STI3D · {versionLabel}</span><button onClick={settings}>{busy?<LoaderCircle className="spin" size={16}/>:offline?<CloudOff size={16}/>:<CloudCheck size={16}/>}{busy?'Enregistrement…':offline?'Synchronisation interrompue':'Espace privé'}</button></footer>
     </main>
     {modal&&<Modal key={modal.kind} close={close} wide={modal.kind==='detail'}>
       {modal.kind==='detail'&&<Detail {...ctx} model={db.models.find(m=>m.id===modal.id)} initial={modal.tab}/>}

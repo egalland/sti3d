@@ -208,7 +208,7 @@ export function mountBridge(container,{onRecord,onSnapshot,saved,recordedIds=[]}
   watch.onclick=async()=>{
     if(handle){stop();return}
     try {
-      const [selected]=await window.showOpenFilePicker({multiple:false,types:[{description:'Relevé Strate 3D',accept:{'application/json':['.json']}}]})
+      const [selected]=await window.showOpenFilePicker({multiple:false,types:[{description:'Relevé STI3D',accept:{'application/json':['.json']}}]})
       handle=selected
       synced=0
       interval=setInterval(tick,5000)

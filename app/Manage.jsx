@@ -166,7 +166,7 @@ export function Preferences({db,save,notify,close,rev}){
       <h3><CloudCheck size={19}/> Espace privé</h3>
       <p className="note">Chaque modification validée crée une sauvegarde. L’export .strate inclut les données, les fichiers et les photos de la version actuelle. Pour les grandes collections, privilégie un ordinateur.</p>
       <div className="actions">
-        <button className="btn black" disabled={!!progress} onClick={()=>run(async()=>download(await exportBackup(db,{read,progress:wait}),'Strate3D-'+today()+'.strate'))}><Download size={17}/>Exporter tout</button>
+        <button className="btn black" disabled={!!progress} onClick={()=>run(async()=>download(await exportBackup(db,{read,progress:wait}),'STI3D-'+today()+'.strate'))}><Download size={17}/>Exporter tout</button>
         <label className="btn"><Upload size={17}/>Importer .strate<input type="file" accept=".strate" hidden disabled={!!progress} onChange={e=>{const file=e.target.files[0];if(file)ask({file});e.target.value=''}}/></label>
       </div>
       {progress&&<div className="note"><LoaderCircle className="spin" size={18}/> {progress}</div>}

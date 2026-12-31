@@ -111,7 +111,7 @@ export function byShop(rows){
 }
 
 export function orderText(report,title,asOf){
-  const out=['Strate 3D · Fournitures',title,'Tarifs de référence du '+asOf,'']
+  const out=['STI3D · Fournitures',title,'Tarifs de référence du '+asOf,'']
   for(const {shop,items,total,notes} of byShop(report.orders)){
     out.push(shop+' · '+euro(total))
     for(const x of items){

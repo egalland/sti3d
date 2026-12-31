@@ -1,4 +1,5 @@
 import * as T from "three";
+import {fox,letters,logoWidth,logoHeight,textX,textY,textScale} from "../brand.js";
 import {fileUrl} from "../data.js";
 
 function texture(w,h,paint){
@@ -19,11 +20,18 @@ function panel(g,w,h,map,x,y,z){
 }
 function brand(){
   return texture(1536,256,(ctx,w,h)=>{
-    ctx.textBaseline="middle";
-    ctx.font="bold 221px Arial";ctx.letterSpacing="-11px";
-    const text="Strate 3D",len=ctx.measureText(text).width;
-    ctx.fillStyle="#233634";ctx.fillText(text,(w-len)/2-20,h*.55);
-    ctx.fillStyle="#ff5727";ctx.beginPath();ctx.arc((w+len)/2+18,h*.76,21,0,Math.PI*2);ctx.fill();
+    const scale=(h-8)/logoHeight;
+    ctx.translate((w-logoWidth*scale)/2,4);
+    ctx.scale(scale,scale);
+    function paint(paths){
+      for(const [fill,d] of paths){
+        ctx.fillStyle=fill==="currentColor"?"#233634":fill;
+        ctx.fill(new Path2D(d));
+      }
+    }
+    paint(fox);
+    ctx.translate(textX,textY);ctx.scale(textScale,textScale);
+    paint(letters);
   });
 }
 

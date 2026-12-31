@@ -14,7 +14,7 @@ const plain = x => x !== null && typeof x === "object" && !Array.isArray(x);
 const text = x => typeof x === "string" && x.trim().length > 0;
 const validDate = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
   Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
-function check(ok, message = "Structure de données Strate invalide.") {
+function check(ok, message = "Structure de données STI3D invalide.") {
   if (!ok) throw new Error(message);
 }
 
@@ -231,7 +231,7 @@ export async function exportBackup(db, { read, progress = () => {} }) {
 }
 
 export async function importBackup(file, { write, progress = () => {} }) {
-  const invalid = "Fichier de sauvegarde Strate invalide ou incomplet.";
+  const invalid = "Fichier de sauvegarde STI3D invalide ou incomplet.";
   check(file.size >= HEADER, invalid);
   const header = new Uint8Array(await file.slice(0, HEADER).arrayBuffer());
   const view = new DataView(header.buffer);

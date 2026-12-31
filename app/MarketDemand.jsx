@@ -17,14 +17,14 @@ const legacy=i=>i.badge?(i.age?'Badge repéré il y a ≈ '+i.age+' mois':'Badge
 const badgeText=({item,demand:{badge,period}})=>period?.concordant?'Best-seller et hausse des avis sur la période':
   badge?(badge.badge?'Best-seller le ':'Badge absent le ')+day(badge.date):legacy(item)
 export function Method(){
-  return <details className="mk-costs md-method"><summary>Comment Strate estime les ventes</summary>
-    <p>Le compteur public Etsy additionne les ventes de toute la boutique. Pour isoler une fiche, Strate compare sa part dans les nouveaux avis du vendeur. Les ventes exactes de cet objet restent inconnues sans données du vendeur.</p>
-    <p>Exemple fictif sur sept jours. La boutique gagne 10 ventes, cinq acheteurs laissent un avis dont deux sur cette fiche. Strate attribue environ 4 ventes à la fiche sur ces sept jours (10 × 2 ÷ 5). Le badge ne change jamais ce chiffre.</p>
-    <p><b>Avis sur 30 jours.</b> Strate compte les dates de publication retrouvées sur la fiche et les avis de boutique qui renvoient à son numéro. La fenêtre se termine au dernier relevé, quel que soit le filtre de période. Le scénario applique à ces avis le rapport historique entre ventes et évaluations du vendeur. Cette approximation est très sensible aux avis manquants et aux délais. <a className="mk-link" href="https://help.etsy.com/hc/fr/articles/115013293148" {...out}>Délai des avis sur Etsy</a></p>
+  return <details className="mk-costs md-method"><summary>Comment STI3D estime les ventes</summary>
+    <p>Le compteur public Etsy additionne les ventes de toute la boutique. Pour isoler une fiche, STI3D compare sa part dans les nouveaux avis du vendeur. Les ventes exactes de cet objet restent inconnues sans données du vendeur.</p>
+    <p>Exemple fictif sur sept jours. La boutique gagne 10 ventes, cinq acheteurs laissent un avis dont deux sur cette fiche. STI3D attribue environ 4 ventes à la fiche sur ces sept jours (10 × 2 ÷ 5). Le badge ne change jamais ce chiffre.</p>
+    <p><b>Avis sur 30 jours.</b> STI3D compte les dates de publication retrouvées sur la fiche et les avis de boutique qui renvoient à son numéro. La fenêtre se termine au dernier relevé, quel que soit le filtre de période. Le scénario applique à ces avis le rapport historique entre ventes et évaluations du vendeur. Cette approximation est très sensible aux avis manquants et aux délais. <a className="mk-link" href="https://help.etsy.com/hc/fr/articles/115013293148" {...out}>Délai des avis sur Etsy</a></p>
     <p><b>Évolution des compteurs.</b> Pour chaque boutique, on retient la première et la dernière date de la période où ventes et avis du vendeur sont connus. Les avis de la fiche doivent être disponibles à ces deux dates.</p>
     <p><b>Ventes estimées = hausse des ventes de la boutique × nouveaux avis de la fiche ÷ nouveaux avis de toute la boutique.</b> La part des articles absents du suivi reste libre. Les variantes d’une annonce sont réunies.</p>
     <p>Le calcul suppose qu’un acheteur a la même probabilité de laisser un avis pour chaque produit et que la répartition des achats varie peu. Les avis peuvent arriver tard et les annulations réduire le compteur. Un article peut se vendre sans recevoir de nouvel avis.</p>
-    <p>Strate attend au moins cinq nouveaux avis boutique et un avis supplémentaire sur la fiche. Une période de moins de 14 jours, moins de 20 nouveaux avis boutique, moins de trois sur la fiche ou un relevé indexé rendent le résultat fragile. Ces seuils sont des choix de prudence.</p>
+    <p>STI3D attend au moins cinq nouveaux avis boutique et un avis supplémentaire sur la fiche. Une période de moins de 14 jours, moins de 20 nouveaux avis boutique, moins de trois sur la fiche ou un relevé indexé rendent le résultat fragile. Ces seuils sont des choix de prudence.</p>
     <p>Le badge Best-seller sert à repérer les signaux concordants sur la période. Il ne chiffre pas les ventes. Un ancien badge, un panier ou le statut du vendeur ne servent jamais à calculer un volume.</p>
     <p>Le scénario cumulé applique la part de tous les avis de l’annonce à toutes les ventes de la boutique au même jour. Les différences d’ancienneté et de clientèle peuvent fortement le fausser. Les exports EverBee restent séparés.</p>
     <p><a className="mk-link" href="https://help.etsy.com/hc/fr/articles/360024112734" {...out}>Compteur Etsy <ExternalLink size={14}/></a> · <a className="mk-link" href="https://www.etsy.com/fr/legal/buyers/" {...out}>Délai des avis <ExternalLink size={14}/></a></p>
@@ -74,9 +74,9 @@ export function DemandDetail({group,onDone}){
   const {period:p,simulation:s,comparison:c,rows,reason}=group.demand
   return <section className="mk-panel md-detail">
     <div className="mk-between"><h2>Estimation pour cette fiche</h2><ChartNoAxesCombined size={21}/></div>
-    <p className="mk-small">Etsy affiche les ventes de toute la boutique. Strate estime la part de cet article, toutes variantes réunies.</p>
+    <p className="mk-small">Etsy affiche les ventes de toute la boutique. STI3D estime la part de cet article, toutes variantes réunies.</p>
     {p?<div className="md-box"><b>{amount(p.units)} sur {p.days} jours</b><span>Du {windowLabel(p)} · Fiabilité {p.confidence.toLowerCase()}</span>
-      <span>Sur {fmt(p.store)} nouveaux avis de la boutique, {fmt(p.article)} concernent cette fiche ({fmt(100*p.article/p.store,1)} %). Strate applique cette part aux {fmt(p.sales)} ventes supplémentaires de la boutique.</span>
+      <span>Sur {fmt(p.store)} nouveaux avis de la boutique, {fmt(p.article)} concernent cette fiche ({fmt(100*p.article/p.store,1)} %). STI3D applique cette part aux {fmt(p.sales)} ventes supplémentaires de la boutique.</span>
       {p.indexed&&<small>Au moins une valeur provient de l’index Etsy.</small>}</div>:
       <div className="md-box"><strong>Période en attente</strong><span>{reason}</span></div>}
     {c&&<p className="mk-small">Du {windowLabel(c)}, variation des avis de {diff(c.article)} sur la fiche et de {diff(c.store)} pour la boutique.</p>}

@@ -643,7 +643,7 @@ export function JournalImport({ db, file, save, notify, close }) {
   }
   return <div className="jr-dialog">
     <h2>Importer un historique</h2>
-    <p className="jr-note">Un CSV ajoute des tâches sans modifier le stock. Un relevé Strate JSON permet aussi d’attribuer les grammes aux bobines après vérification.</p>
+    <p className="jr-note">Un CSV ajoute des tâches sans modifier le stock. Un relevé JSON de STI3D permet aussi d’attribuer les grammes aux bobines après vérification.</p>
     <input type="file" accept=".csv,.json,text/csv,application/json" aria-label="Historique CSV ou relevé JSON" onChange={e => read(e.target.files[0])}/>
     {!raw.trimStart().startsWith('{')&&<><label>Texte CSV<textarea rows={7} placeholder={csvHeader} value={raw} onChange={e => { request.current++; fail(""); set(e.target.value); }}/></label>
     <details><summary>Format du fichier</summary>

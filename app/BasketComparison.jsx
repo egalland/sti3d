@@ -16,7 +16,7 @@ const totalFor=(g,r)=>g.import&&r.quote?r.quote:g.total
 function saveBasket(data,r,options){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([basketText(data,r,options)],{type:'text/plain;charset=utf-8'}))
-  a.download='Strate-3D-panier-'+data.checked+'.txt'
+  a.download='STI3D-panier-'+data.checked+'.txt'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

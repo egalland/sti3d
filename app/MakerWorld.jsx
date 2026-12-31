@@ -101,7 +101,7 @@ export function MakerPanel({db,save,notify,installed,focusMaker,filtered}){
       <div>
         <h3>Depuis Brave ou Chrome</h3>
         <p>Ouvre ta collection MakerWorld puis clique sur « Importer la collection avec les poids » dans l’extension. Laisse la liste ouverte pendant le défilement. Les profils sont ensuite lus dans un seul onglet en arrière-plan.</p>
-        <p>Strate utilise ton profil enregistré ou celui sélectionné par défaut sur MakerWorld. Il recalcule les coûts à partir des grammes, de la durée, du stock et des tarifs de l’atelier.</p>
+        <p>STI3D utilise ton profil enregistré ou celui sélectionné par défaut sur MakerWorld. Il recalcule les coûts à partir des grammes, de la durée, du stock et des tarifs de l’atelier.</p>
         {installed==='1.0.0'&&<p>Pour lire la collection entière, installe la version 1.1.0 puis recharge les onglets.</p>}
         <a className="btn small" href="/extensions/strate-makerworld-manuel.zip" download><Download size={15}/>Télécharger l’extension</a>
         <details><summary>Installation et confidentialité</summary>

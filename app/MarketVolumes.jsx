@@ -67,7 +67,7 @@ export function ShopMini({item,shop}){
     {latest?<><p><b>{fmt(latest.total)} ventes</b> au {dayText(latest.date)} · {latest.source}</p>
       <p>{previous?diff(delta)+' en '+span+' j depuis le '+dayText(previous.date):'Premier compteur daté. Un second relevé permettra la comparaison.'}</p></>:
       undated?<p>{fmt(undated.total)} ventes dans une copie plus ancienne. {undated.note}</p>:<p>Compteur à relever.</p>}
-    <p className="mk-small">La variation inclut tous les articles et peut refléter des annulations. Strate la croise avec les avis pour estimer la part de cette fiche.</p></>
+    <p className="mk-small">La variation inclut tous les articles et peut refléter des annulations. STI3D la croise avec les avis pour estimer la part de cette fiche.</p></>
 }
 function ShopRow({row,onDone,open}){
   const [count,change]=useState(''),[busy,setBusy]=useState(false),[msg,status]=useState('')

@@ -121,7 +121,7 @@ export function compareBaskets(routes,quotes={},maxSites=2){
 }
 
 export function basketText(data,r,options){
-  const out=['Strate 3D · Panier atelier',r.name+' · relevé du '+data.checked,
+  const out=['STI3D · Panier atelier',r.name+' · relevé du '+data.checked,
     (options.units===10?'Série de 10':'Un lot de chaque type')+' · France métropolitaine · livraison standard',
     r.final==null?'Estimation avant frais d’importation · '+euros(r.total):'Total livré estimé · '+euros(r.final),'']
   for(const group of r.groups){

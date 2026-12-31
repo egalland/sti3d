@@ -34,7 +34,7 @@ function External({db,signals,busy,commit}){
     </div>
     <p>{!available.length?"Aucun relevé récent. Tu peux choisir une bobine en réserve.":!source?
       "Choisis le profil qui correspond à la bobine externe pour recevoir les suggestions de la X2D.":
-      enabled?"Après deux relevés concordants, Strate associe la seule bobine compatible de couleur identique. En cas de doute, choisis-la ci-dessus.":
+      enabled?"Après deux relevés concordants, STI3D associe la seule bobine compatible de couleur identique. En cas de doute, choisis-la ci-dessus.":
       "Active Auto EXT pour suivre ce profil quand une seule bobine correspond. Changer de profil désactive l’automatisme."}</p>
   </div>;
 }
@@ -59,7 +59,7 @@ export default function QuickSwap({db,data,feed,busy,commit}){
   return <section className="qs" aria-label="Changement rapide de bobine" onKeyDown={e=>{if(e.key==="Escape")pick("")}}>
     <div className="qs-row qs-title">
       <h2>Changer de bobine</h2>
-      <span>{db.settings.autoExt&&source?"Auto EXT · "+source:"Stock Strate"}</span>
+      <span>{db.settings.autoExt&&source?"Auto EXT · "+source:"Stock STI3D"}</span>
     </div>
     <div className="qs-slots">
       {keys.map(k=>{
