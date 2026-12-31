@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Strate 3D pour MakerWorld",
-  "description": "Ajoute des modèles MakerWorld à ta collection Strate 3D privée, avec leur profil d’impression et les estimations disponibles.",
-  "version": "1.4.1",
+  "description": "Ajoute des modèles MakerWorld à ta collection STI3D privée, avec leur profil d’impression et les estimations disponibles.",
+  "version": "1.4.2",
   "minimum_chrome_version": "110",
   "permissions": ["storage"],
   "optional_permissions": ["nativeMessaging"],

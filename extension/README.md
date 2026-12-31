@@ -1,4 +1,4 @@
-# Strate 3D pour MakerWorld · 1.4.1
+# Strate 3D pour MakerWorld · 1.4.2
 
 Dans Brave, ouvre l’extension et clique sur **Mettre à jour**. Une seule autorisation facultative est demandée au premier clic pour joindre l’assistant Windows. Lorsque le bouton affiche **! Installer la …**, un clic sauvegarde les fichiers, applique la version signée et recharge l’extension. Le journal et les réglages restent en place. Si une page était en cours de modification, termine la saisie puis actualise-la.
 
@@ -6,7 +6,7 @@ L’assistant Windows s’installe une fois avec **Activer.cmd** dans le dossier
 
 La version 1.3 transmet aussi le poids estimé, le profil couleur et l’emplacement de chaque filament quand Bambu les fournit. Les changements manuels sur un même support restent à contrôler.
 
-Extension locale pour Chrome et Brave. Elle ajoute les modèles choisis à [ta collection privée Strate 3D](https://strate.example.invalid/#collection).
+Extension locale pour Chrome et Brave. Elle ajoute les modèles choisis à [ta collection privée STI3D](https://strate.example.invalid/#collection).
 
 ## Installer l’extension
 

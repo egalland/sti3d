@@ -1,12 +1,20 @@
 # STI3D
 
-STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v44** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v45** démarre avec un catalogue vide. L’extension MakerWorld **1.4.2**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
 ## Passage de Strate 3D à STI3D
 
 La v44 adopte le nom **STI3D** et le renard en forme de S. La navigation, la page de connexion et l’enseigne de la galerie utilisent les tracés vectoriels de `app/brand.js`. L’onglet utilise une variante simplifiée.
 
-L’adresse, les comptes et les données restent inchangés. Les sauvegardes `.strate` existantes restent compatibles. Les nouveaux exports portent le nom STI3D. Le relais Windows, ses dossiers et l’extension MakerWorld conservent leur nom d’installation Strate 3D. Aucune réassociation de l’imprimante n’est nécessaire.
+Les comptes et les données restent inchangés. Les sauvegardes `.strate` existantes restent compatibles. Les nouveaux exports portent le nom STI3D. Le relais Windows, ses dossiers et l’extension MakerWorld conservent leur nom d’installation Strate 3D. Aucune réassociation de l’imprimante n’est nécessaire.
+
+## Adresse et synchronisation de la X2D en v45
+
+Le dépôt est désormais [egalland/sti3d](https://github.com/egalland/sti3d). Pour une copie Git existante en HTTPS, utiliser `git remote set-url origin https://github.com/egalland/sti3d.git`. Chaque installation utilise sa propre adresse HTTPS. Les sources publiques conservent le domaine fictif.
+
+L’extension MakerWorld **1.4.2**, le collecteur local et le relais Windows doivent viser exactement la même adresse. Un changement de domaine nécessite un nouveau paquet signé et la mise à jour des autorisations de l’extension. Conserver les dossiers de l’extension, la file du collecteur et l’association de la X2D. Attendre la fin du tirage avant de redémarrer le collecteur pour préserver le suivi du filament.
+
+Dans le profil Brave associé, recharger l’extension et ouvrir **Journal → Synchro → Relier ce PC**. L’autorisation réseau local est propre à chaque site. Vérifier la réception des états de la X2D et la date de la dernière synchronisation Bambu. Le direct et la reprise de l’historique sont deux fonctions distinctes.
 
 ## Changer une bobine dans Filaments
 

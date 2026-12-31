@@ -179,7 +179,7 @@ export default function BambuSync({visible,enabled,installed,result,error,db,cur
         <p>Le bouton revérifie les 30 derniers jours. Un arrêt ne débite rien. Seules les réussites avec une attribution AMS certaine débitent le stock. Vérifie les changements manuels et le fil externe dans « Stock à vérifier ». Les tirages absents de Bambu peuvent être ajoutés avec « Tâche ».</p>
         <p>Depuis la version 1.4.1, l’extension récupère aussi les aperçus disponibles, jusqu’à 20 par passage. Les images déjà enregistrées sont conservées.</p>
         <p>Le relais Windows copie les timelapses déjà enregistrés par la X2D quand il retrouve la tâche correspondante. Le filtre « Timelapses » regroupe les vidéos disponibles. Tu peux les lire ou télécharger le MP4 depuis le journal.</p>
-        <p><a href="/extensions/strate-makerworld-manuel.zip" download>Extension MakerWorld 1.4.1</a> · <a href="/bridge/agent.zip" download>Agent Windows</a></p>
+        <p><a href="/extensions/strate-makerworld-manuel.zip" download>Extension MakerWorld 1.4.2</a> · <a href="/bridge/agent.zip" download>Agent Windows</a></p>
       </details>
       {enabled&&problem===errors.login&&<a href="https://makerworld.com/" rel="noreferrer" target="_blank">Ouvrir MakerWorld</a>}
     </div>
