@@ -24,6 +24,13 @@ function fixture(values={}){
     permissions:{contains:async()=>false},
     storage:{local:store(local),session:store(session)},
     alarms:{create:async(k,v)=>alarms.set(k,v),get:async k=>alarms.get(k),clear:async k=>alarms.delete(k),onAlarm:event("alarm")},
+    windows:{onFocusChanged:event("focused"),
+      create:async options=>{
+        assert.equal(options.focused,false);
+        const tab={windowId:98,id:++next,active:true,url:options.url};
+        tabs.set(tab.id,tab);
+        return {id:98,tabs:[tab],focused:false};
+      },get:async id=>({id,focused:false})},
     tabs:{onActivated:event("active"),onRemoved:event("closed"),
       get:async id=>tabs.get(id),query:async()=>[...tabs.values()].filter(t=>t.url.startsWith(site)),
       create:async options=>{
@@ -127,4 +134,52 @@ test("Un récepteur déjà ouvert reste intact et la lecture automatique ne divu
   const result=await h.send({op:"take"},from(tab));
   assert.equal(result.watch.count,1);assert.equal(JSON.stringify(result).includes("@account"),false);
   assert.equal(h.tabs.get(1),tab);
+});
+test("Un changement déclenche la lecture détaillée en fenêtre non focalisée. Les passages stables restent masqués",async()=>{
+  const h=fixture();
+  const items=Array.from({length:67},(_,i)=>card(i+1));
+  const top={head:true,expected:67,complete:false};
+  await (await h.scan())(items.slice(0,20),top);
+  const win=h.latest();
+  assert.equal(win.windowId,98);
+  await h.fire("active",{tabId:win.id});
+  const {watch}=await h.send({op:"status",readerReady:true},from(win));
+  assert.equal(watch.windowed,true);assert.equal(watch.headOnly,false);
+  await h.send({op:"watched",token:watch.token,items,complete:true},from(win));
+  assert.equal((await h.status()).watch.count,67);assert.equal(h.tabs.has(win.id),false);
+  assert.equal(await h.drain(),60);assert.equal(await h.drain(),7);
+  const full=(await h.status()).watch.at;
+  await (await h.scan())(items.slice(0,20),top);
+  const {watch:stable}=await h.status();
+  assert.equal(h.tabs.size,0);assert.equal(stable.at,full);assert.ok(stable.checked>full);
+  await (await h.scan())([card(99),...items.slice(0,19)],top);
+  const userWindow=h.latest();
+  assert.equal(userWindow.windowId,98);
+  await h.fire("focused",userWindow.windowId);
+  assert.equal(h.tabs.has(userWindow.id),true);assert.equal(h.state().pending.length,1);
+});
+test("Aucun transfert automatique pour une identité absente ou différente, même depuis une fiche",async()=>{
+  const h=fixture();
+  for(const owner of [undefined,own.replace("account","autre")]){
+    const result=await h.send({op:"queue",owner,manual:false,items:[card(1)]},from({id:3,url:card(1).url}));
+    assert.equal(result.ok,false);assert.equal(h.state().pending.length,0);
+  }
+  await h.send({op:"queue",owner:own,manual:false,items:[card(1)]},from({id:3,url:card(1).url}));
+  assert.equal(await h.drain(),1);
+  await (await h.scan())([card(1)]);
+  assert.equal(h.tabs.size,0);assert.equal(h.state().pending.length,0);
+});
+
+test("Trois nouveautés avant le dernier relevé connu passent sans fenêtre supplémentaire",async()=>{
+  const h=fixture();
+  const items=Array.from({length:67},(_,i)=>card(i+1));
+  assert.equal((await h.send({op:"observed",owner:own,items,expected:67},from({id:9,url:own}))).ok,true);
+  await h.drain();await h.drain();
+  const next=[card(70),card(69),card(68),...items.slice(0,17)];
+  await (await h.scan())(next,{head:true,expected:70,complete:false});
+  assert.equal(h.latest().url,site+"#maker-sync");
+  assert.equal(await h.drain(),3);
+  assert.equal((await h.status()).watch.total,70);
+  await (await h.scan())(next,{head:true,expected:70,complete:false});
+  assert.equal(h.tabs.size,0);
 });

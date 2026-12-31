@@ -6,30 +6,42 @@
   const send = msg => chrome.runtime.sendMessage(msg);
   let collector, reader;
   let starting = true, requestedAuto, watch, cancelledToken;
-  async function watchCollection({token,url}) {
+  async function watchCollection({token,url,windowed,headOnly}) {
     const controller = new AbortController();
     controller.token = token;
     watch = controller;
     const cancel = () => controller.abort();
-    const visible = () => { if (document.visibilityState === "visible") cancel(); };
-    document.addEventListener("visibilitychange", visible);
+    const taken = () => {
+      if (windowed === true ? document.hasFocus() : document.visibilityState === "visible") cancel();
+      return controller.signal.aborted;
+    };
+    const interaction = event => { if (event.isTrusted) cancel(); };
+    document.addEventListener("visibilitychange", taken);
     window.addEventListener("pagehide", cancel);
+    if (windowed === true) {
+      window.addEventListener("focus", cancel);
+      window.addEventListener("keydown", interaction, true);
+      window.addEventListener("pointerdown", interaction, true);
+    }
     try {
-      visible();
-      if (controller.signal.aborted) return;
+      if (taken()) return;
       const rejected = {items:[],complete:false,reason:"La collection personnelle n’a pas pu être confirmée."};
       let result = rejected;
       try {
         if (initialURL === url && location.href === url && X.isCollection(url)) {
-          result = await StrateScroll.collect(document, window, controller.signal, undefined, {url,deadline});
-          if (controller.signal.aborted) return;
+          result = await StrateScroll.collect(document, window, controller.signal, undefined,
+            {url,deadline,taken,headOnly:headOnly === true});
+          if (taken()) return;
           if (location.href !== url || !X.isOwnCollection(document, url)) result = rejected;
         }
       } catch { result = rejected; }
-      if (!controller.signal.aborted) await send({op:"watched",token,...result});
+      if (!taken()) await send({op:"watched",token,...result});
     } finally {
-      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener("visibilitychange", taken);
       window.removeEventListener("pagehide", cancel);
+      window.removeEventListener("focus", cancel);
+      window.removeEventListener("keydown", interaction, true);
+      window.removeEventListener("pointerdown", interaction, true);
       controller.abort();
     }
   }
@@ -108,7 +120,16 @@
       if (!auto || !own || url !== location.href || X.ownCollectionURL(document,url)!==own) return;
       let items = [];
       if (X.isOwnCollection(document, url)) {
-        items = X.collection(document, url).filter(item => !visited.has(item.url));
+        const cards = X.collection(document, url);
+        const total = StrateScroll.count(document,url);
+        items = cards.filter(item => !visited.has(item.url));
+        // A collection already displayed by its owner can also establish the
+        // baseline. Never scroll this tab or include filtered/partial lists.
+        if (items.length && own === url && cards.length === total && document.visibilityState === "visible") {
+          const result = await send({op:"observed", owner:own, items:cards, expected:total});
+          if (result?.ok && previous === location.href) cards.forEach(item=>visited.add(item.url));
+          return;
+        }
       } else if (!X.isCollection(url)) {
         const current = X.saved(document, url);
         const justClicked = Date.now() - gesture < 15000;

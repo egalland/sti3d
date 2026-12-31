@@ -81,7 +81,7 @@ function watchStatus(s, error="") {
   const next=Number.isFinite(w.next)&&w.next>Date.now()&&!active&&!watchRequest&&(!importing(s.run)||s.run.phase==="paused");
   $("watchNext").textContent=next?"Prochaine vers "+new Date(w.next).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
   $("watchLast").hidden=!(w.at>0);
-  $("watchLast").textContent=w.at>0?dateLabel(w.at)+" · "+w.count.toLocaleString("fr-FR")+" carte"+plural(w.count)+" lue"+plural(w.count):"";
+  $("watchLast").textContent=w.at>0?dateLabel(w.checked||w.at)+" · "+(w.total??w.count).toLocaleString("fr-FR")+" modèle"+plural(w.total??w.count)+(w.checked>w.at?" · nouveautés vérifiées":" · lecture complète"):"";
   $("watchMessage").hidden=!issue;
   $("watchMessage").textContent=issue;
 }

@@ -118,6 +118,9 @@ async function tick() {
 async function tabInterrupted(id,closed) {
   const s=await load(),r=s.run;
   if(s.watch?.job?.tab===id){
+    // Opening a window activates its only tab, even though the window itself
+    // stays behind the user's current window. Focus is handled separately.
+    if(!closed&&s.watch.job.windowId!=null)return;
     if(closed&&s.lease?.tabId===id)delete s.lease;
     await endWatch(s,"Onglet temporaire repris ou fermé. Nouvel essai au prochain passage.",false);
   }
@@ -145,8 +148,8 @@ const manualBusy=s=>active(s.run)&&s.run.phase!=="paused";
 const watchState=s=>s.watch??={};
 function watchView(s) {
   const w=s.watch||{};
-  return {phase:w.job?.kind||(w.message?"error":"idle"),count:w.count||0,
-    at:w.at||0,next:w.next||0,message:w.message||""};
+  return {phase:w.job?.kind||(w.message?"error":"idle"),count:w.count||0,total:w.total??w.count??0,
+    at:w.at||0,checked:w.checked||0,next:w.next||0,message:w.message||""};
 }
 function publicWatch(s) {
   return {...watchView(s),auto:!!s.auto,linked:!!enabled(s),pending:s.pending.length};
@@ -165,8 +168,11 @@ async function ownedWatch(job) {
   const session=await chrome.storage.session.get(WATCH_ALARM);
   if(session[WATCH_ALARM]!==job.token)return false;
   const tab=await chrome.tabs.get(job.tab).catch(()=>null);
-  return !!tab&&!tab.active&&!tab.pinned&&!tab.incognito&&
-    (tab.pendingUrl||tab.url)===job.url;
+  if(!tab||tab.pinned||tab.incognito||(tab.pendingUrl||tab.url)!==job.url)return false;
+  if(job.windowId==null)return !tab.active;
+  if(tab.windowId!==job.windowId)return false;
+  const view=await chrome.windows.get(job.windowId).catch(()=>null);
+  return !!view&&!view.focused;
 }
 async function releaseWatch(s,close=true) {
   const job=s.watch?.job;
@@ -177,7 +183,7 @@ async function releaseWatch(s,close=true) {
   await chrome.storage.session.remove(WATCH_ALARM);
   await chrome.alarms.clear(TIMEOUT_ALARM);
 }
-async function temporary(s,kind,url) {
+async function temporary(s,kind,url,windowed=false) {
   const w=watchState(s);
   // A login redirect is outside our allowed closing scope. Wait for the user
   // to resolve or close it instead of leaving another tab at each interval.
@@ -185,7 +191,7 @@ async function temporary(s,kind,url) {
   const previous=(await chrome.storage.session.get(gate))[gate];
   if(previous){
     const tab=await chrome.tabs.get(previous).catch(()=>null);
-    if(tab&&!tab.active&&(tab.pendingUrl||tab.url)!==url){
+    if(tab&&(tab.pendingUrl||tab.url)!==url){
       w.message="Connexion nécessaire. Vérifie l’onglet "+(kind==="reading"?"MakerWorld":"STI3D")+" déjà ouvert.";
       return save(s);
     }
@@ -195,8 +201,17 @@ async function temporary(s,kind,url) {
   await chrome.alarms.create(TIMEOUT_ALARM,{when:until});
   await chrome.storage.session.set({[WATCH_ALARM]:token});
   try {
-    const tab=await chrome.tabs.create({active:false,url});
-    w.job={kind,url,token,until,tab:tab.id};
+    if(windowed) {
+      // The infinite list waits for rendering in an active tab. The one-tab
+      // window is deliberately unfocused. Only our own tab may ever be closed.
+      const view=await chrome.windows.create({focused:false,type:"normal",width:1100,height:800,url});
+      const [tab]=view.tabs||await chrome.tabs.query({windowId:view.id});
+      if(!Number.isInteger(tab?.id)||!Number.isInteger(view.id))throw Error("window");
+      w.job={kind,url,token,until,tab:tab.id,windowId:view.id};
+    }else{
+      const tab=await chrome.tabs.create({active:false,url});
+      w.job={kind,url,token,until,tab:tab.id};
+    }
     await save(s);
   }catch{
     await releaseWatch(s);
@@ -219,7 +234,7 @@ async function expireWatch(s) {
   const session=await chrome.storage.session.get(WATCH_ALARM);
   if(session[WATCH_ALARM]===job.token){
     const tab=await chrome.tabs.get(job.tab).catch(()=>null);
-    if(tab&&!tab.active&&!tab.pinned&&(tab.pendingUrl||tab.url)!==job.url)
+    if(tab&&(!tab.active||job.windowId!=null)&&!tab.pinned&&(tab.pendingUrl||tab.url)!==job.url)
       await chrome.storage.session.set({[WATCH_ALARM+"-gate-"+job.kind]:job.tab});
   }
   if(s.lease?.tabId===job.tab)delete s.lease;
@@ -266,15 +281,40 @@ async function acceptWatch(s,msg) {
   // Persist the index and queue in the SAME write. A pending revision is
   // only removed after the site's existing acknowledgement of a successful save.
   if(fresh.length)Q.enqueue(s,fresh);
-  if(complete) {
-    w.at=Date.now();
-    w.count=entries.size;
+  const head=[...entries.keys()].slice(0,20);
+  if(!complete&&msg.head===true&&w.job.windowId==null&&entries.size>=20&&
+     Number.isSafeInteger(msg.expected)&&msg.expected>entries.size&&entries.size===msg.items.length){
+    // Most checks only compare the count and newest cards. A change or a
+    // missing/old baseline requires a full pass. Never infer a complete list
+    // merely from the number of records stored in the workshop.
+    w.seen=[...new Set([...seen,...entries.keys()])];
+    const added=msg.expected-(w.total??w.count);
+    // New favorites are prepended. Only advance incrementally when the entire
+    // overlap still matches in order and the increase accounts for every new ID.
+    const current=w.at&&added>=0&&added<head.length&&w.head?.length===head.length&&
+      head.slice(0,added).every(id=>!w.head.includes(id))&&
+      head.slice(added).every((id,i)=>id===w.head[i]);
+    await releaseWatch(s);
+    if(!current){
+      w.message=String(msg.reason||"").slice(0,100);
+      await save(s);
+      return temporary(s,"reading",s.own,true);
+    }
+    w.head=head;
+    w.total=msg.expected;
+    w.checked=Date.now();
+    w.message="";
+  }else if(complete) {
+    w.checked=w.at=Date.now();
+    w.head=head;
+    w.total=w.count=entries.size;
     w.seen=[...entries.keys()];
     w.message="";
   }else{
     w.seen=[...new Set([...seen,...entries.keys()])];
-    w.message=typeof msg.reason==="string"&&msg.reason.trim()?msg.reason.slice(0,180):
+    const reason=typeof msg.reason==="string"&&msg.reason.trim()?msg.reason.slice(0,140):
       "Lecture partielle. Nouvelle vérification au prochain passage.";
+    w.message=[w.job?.windowId!=null?w.message:"",reason].filter(Boolean).join(" ");
   }
   await releaseWatch(s);
   await save(s);
@@ -302,6 +342,12 @@ async function bootstrapWatch(startup=false) {
 }
 function background(task){void serialize(task).catch(()=>{});}
 if(chrome.alarms) {
+  chrome.windows?.onFocusChanged?.addListener(windowId=>background(async()=>{
+    if(windowId<0)return;
+    const s=await load();
+    if(s.watch?.job?.windowId===windowId)
+      await endWatch(s,"Fenêtre reprise. Nouvel essai au prochain passage.",false);
+  }));
   chrome.alarms.onAlarm.addListener(({name})=>{
     if(name===WATCH_ALARM)background(async()=>startWatch(await load()));
     if(name===TIMEOUT_ALARM)background(async()=>expireWatch(await load()));
@@ -326,7 +372,7 @@ async function handle(msg,sender) {
     if(maker&&job?.kind==="reading"&&job.tab===tabId) {
       // A redirected page must never trigger the normal observation path.
       if(enabled(s)&&msg.readerReady&&sender.url===job.url&&job.url===s.own&&await ownedWatch(job))
-        return {auto:true,watch:{token:job.token,url:job.url}};
+        return {auto:true,watch:{token:job.token,url:job.url,windowed:job.windowId!=null,headOnly:job.windowId==null}};
       return {auto:false};
     }
     if(maker && msg.readerReady && r?.phase==="reading" && r.tab===tabId && r.flight &&
@@ -348,6 +394,11 @@ async function handle(msg,sender) {
     return {ok:true};
   }
   if(maker&&s.watch?.job?.tab===tabId)return {ok:false};
+  if(maker&&msg.op==="observed"&&sameOwner(s,msg.owner)&&sender.url===msg.owner&&
+      !s.watch?.job&&Array.isArray(msg.items)&&msg.items.length>0&&msg.items.length===msg.expected) {
+    await acceptWatch(s,{items:msg.items,complete:true});
+    return {ok:true};
+  }
   if(maker && msg.op==="collect") {
     if(active(r))return {ok:false,error:"Un import est déjà en cours. Termine-le ou arrête-le avant de recommencer."};
     if(s.watch?.job?.kind==="reading")await endWatch(s,"Priorité à l’import manuel.");

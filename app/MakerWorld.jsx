@@ -26,6 +26,7 @@ export function MakerBridge({db,save,notify,saving,dialog,modal,detected,setWatc
            ![v.at,v.next,v.count,v.pending].every(n=>Number.isSafeInteger(n)&&n>=0)||
            v.at>8640000000000000||v.next>8640000000000000)return
         const data={auto:v.auto===true,linked:v.linked===true,phase:v.phase,at:v.at,next:v.next,
+          checked:Number.isSafeInteger(v.checked)&&v.checked>0&&v.checked<=8640000000000000?v.checked:v.at,
           count:v.count,pending:v.pending,message:typeof v.message==='string'?v.message.slice(0,180):''}
         setWatch(prev=>JSON.stringify(prev)===JSON.stringify(data)?prev:data)
         return
@@ -92,7 +93,7 @@ function watchLabel(w){
   if(w.phase==='sending')return 'Envoi en cours…'
   if(w.phase==='error')return 'Vérification à reprendre'
   if(w.pending)return w.pending+' en attente'
-  return w.at?'Vérifiée à '+watchTime(w.at):'Suivi automatique actif'
+  return w.at?'Vérifiée à '+watchTime(w.checked||w.at):'Suivi automatique actif'
 }
 export function MakerPanel({db,save,notify,installed,focusMaker,filtered,watch}){
   const [open,toggle]=useState(false),[raw,write]=useState(''),[busy,wait]=useState(false)
@@ -122,8 +123,9 @@ export function MakerPanel({db,save,notify,installed,focusMaker,filtered,watch})
         <h3>Synchronisation automatique</h3>
         {watch?.auto&&watch.linked?<p role="status">
           {watch.at>0&&<>Dernière lecture complète le {new Date(watch.at).toLocaleDateString('fr-FR')} à {watchTime(watch.at)} · {watch.count} modèle{watch.count===1?'':'s'} sur MakerWorld. </>}
+          {watch.checked>watch.at&&<>Dernier contrôle des nouveautés à {watchTime(watch.checked)}. </>}
           {watch.message&&<>{watch.message} </>}{watch.next>Date.now()&&<>Prochaine vérification vers {watchTime(watch.next)}.</>}
-        </p>:<p>Active le suivi dans l’extension 1.5.0 ou plus récente, puis ouvre MakerWorld une fois avec ton compte.</p>}
+        </p>:<p>Active le suivi dans l’extension 1.5.3 ou plus récente, puis ouvre MakerWorld une fois avec ton compte.</p>}
         <p>Garde Brave ou Chrome ouvert et les deux sessions connectées. L’extension vérifie les nouveautés toutes les 30 minutes environ, même si les deux onglets sont fermés. Tes fiches existantes restent dans STI3D.</p>
         <h3>Poids et durées</h3>
         <p>Pour compléter les estimations, ouvre ta collection MakerWorld et clique sur « Importer la collection avec les poids » dans l’extension. Laisse la liste ouverte pendant le défilement.</p>
@@ -132,7 +134,7 @@ export function MakerPanel({db,save,notify,installed,focusMaker,filtered,watch})
         <a className="btn small" href="/extensions/strate-makerworld-manuel.zip" download><Download size={15}/>Télécharger l’extension</a>
         <details><summary>Installation et confidentialité</summary>
           <p>Extrais le ZIP. Dans brave://extensions ou chrome://extensions, active le mode développeur puis charge le dossier non empaqueté. Recharge les deux sites. La synchronisation automatique est facultative et désactivée au départ.</p>
-          <p>L’import envoie à ton espace privé les fiches sélectionnées et les estimations visibles. Les aperçus distants se chargent chez MakerWorld. Les fichiers restent à importer séparément.</p>
+          <p>L’import envoie à ton espace privé les fiches sélectionnées et les estimations visibles. Le suivi automatique lit les favoris dans ta session MakerWorld et les compare aux cartes de ton compte. Si cette lecture échoue, une fenêtre temporaire peut apparaître en arrière-plan. Les aperçus distants se chargent chez MakerWorld. Les fichiers restent à importer séparément.</p>
         </details>
       </div>
       <form onSubmit={submit}>

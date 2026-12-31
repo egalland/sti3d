@@ -1,6 +1,6 @@
-# Strate 3D pour MakerWorld · 1.5.0
+# Strate 3D pour MakerWorld · 1.5.3
 
-Si tu utilises l’assistant Windows 1.4.2, actualise-le avec le paquet 1.5.0 avant de recharger l’extension. Cette version ajoute l’autorisation de planifier les contrôles avec les alarmes du navigateur. Les domaines accessibles restent les mêmes.
+Si tu utilises l’assistant Windows 1.4.2, actualise-le avec le paquet 1.5.3 avant de recharger l’extension. Cette version ajoute l’autorisation de planifier les contrôles avec les alarmes du navigateur. Les domaines accessibles restent les mêmes.
 
 Dans Brave, ouvre l’extension et clique sur **Mettre à jour**. Une seule autorisation facultative est demandée au premier clic pour joindre l’assistant Windows. Lorsque le bouton affiche **! Installer la …**, un clic sauvegarde les fichiers, applique la version signée et recharge l’extension. Le journal et les réglages restent en place. Si une page était en cours de modification, termine la saisie puis actualise-la.
 
@@ -47,9 +47,9 @@ En fin d’import, vérifie les profils incomplets. **Réessayer les profils inc
 
 Le mode automatique est désactivé à la première installation. Active **Synchronisation automatique** dans l’extension et ouvre une fois MakerWorld avec ton compte. L’extension reconnaît le lien personnel de la barre de navigation. Un réglage et un compte déjà reconnus sont conservés. Après un changement de compte, vérifie que la file est vide, désactive puis réactive le suivi et reviens sur MakerWorld avec le bon compte.
 
-Au démarrage puis toutes les 30 minutes environ, l’extension ouvre ta liste personnelle dans un onglet inactif. Elle vérifie son propriétaire, parcourt les cartes et rapproche la première lecture du catalogue. Un index local des identifiants limite ensuite les envois aux nouveautés. L’extension ouvre un onglet temporaire de STI3D si nécessaire. Chaque onglet temporaire est fermé après usage s’il n’a pas été repris, épinglé ou redirigé. Le suivi ne supprime aucune fiche.
+Au démarrage puis toutes les 30 minutes environ, l’extension ouvre ta liste personnelle dans un onglet inactif. Elle vérifie le propriétaire, le total et les vingt premières cartes. Pour une liste plus longue, elle lit le profil connecté et les pages de favoris du service MakerWorld avec la session de cet onglet. Le total, les identifiants uniques et les cartes visibles doivent concorder. L’extension ne lit aucun cookie directement. Elle ne transmet ni identifiant de compte ni réponse brute à STI3D. Si ce service est indisponible, elle compare les nouveaux modèles au dernier relevé. En cas d’écart, une fenêtre temporaire en arrière-plan tente de charger la suite. Elle peut apparaître dans la barre des tâches et reste ouverte si tu la reprends. Un index local des identifiants limite ensuite les envois aux nouveautés. L’extension ouvre un onglet temporaire de STI3D si nécessaire. Chaque onglet temporaire est fermé après usage s’il n’a pas été repris, épinglé ou redirigé. Le suivi ne supprime aucune fiche.
 
-Garde le navigateur ouvert avec les deux sessions connectées. Les sites eux-mêmes peuvent rester fermés. Le panneau affiche la dernière lecture complète et la prochaine échéance. **Vérifier maintenant** lance une lecture anticipée. Si une connexion ou une vérification est demandée, termine-la sur le site concerné. Le navigateur peut décaler les contrôles en veille. Une lecture partielle est signalée et les prochaines vérifications reprennent la liste.
+Garde le navigateur ouvert avec les deux sessions connectées. Les sites eux-mêmes peuvent rester fermés. Le panneau affiche la dernière vérification, son résultat et la prochaine échéance. **Vérifier maintenant** lance une lecture anticipée. Si une connexion ou une vérification est demandée, termine-la sur le site concerné. Le navigateur peut décaler les contrôles en veille. Une lecture partielle est signalée et les prochaines vérifications reprennent la liste.
 
 Le suivi facultatif des ajouts ne lance aucune lecture en série. Pour compléter toutes les estimations en une fois, lance l’import manuel de la collection.
 

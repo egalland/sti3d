@@ -1,12 +1,14 @@
 # STI3D
 
-STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v46** démarre avec un catalogue vide. L’extension MakerWorld **1.5.0**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v47** démarre avec un catalogue vide. L’extension MakerWorld **1.5.3**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
 
-## Actualisation de la collection MakerWorld en v46
+## Actualisation de la collection MakerWorld en v47
 
-Dans le profil Brave ou Chrome de l’atelier, installer l’extension **1.5.0**, activer **Synchronisation automatique** et ouvrir MakerWorld une fois avec le compte voulu. Si le suivi était déjà activé et le compte reconnu, les réglages sont conservés. Le passage depuis la 1.4.2 nécessite aussi la nouvelle version de l’assistant Windows si le bouton de mise à jour est utilisé.
+Dans le profil Brave ou Chrome de l’atelier, installer l’extension **1.5.3**, activer **Synchronisation automatique** et ouvrir MakerWorld une fois avec le compte voulu. Si le suivi était déjà activé et le compte reconnu, les réglages sont conservés. Le passage depuis la 1.4.2 nécessite aussi la nouvelle version de l’assistant Windows si le bouton de mise à jour est utilisé.
 
 Au démarrage puis environ toutes les 30 minutes, le navigateur consulte la liste personnelle dans un onglet inactif. Les deux sites peuvent être fermés. Le navigateur doit fonctionner et les deux sessions doivent rester connectées. Dans **Collection → MakerWorld**, vérifier la dernière lecture complète, les éventuels transferts en attente et la prochaine échéance. Le bouton **Vérifier maintenant** se trouve dans l’extension.
+
+Depuis la v47, le contrôle traite aussi les collections que MakerWorld ne charge que par groupes de vingt dans un onglet masqué. L’extension interroge le service de favoris de la session sur le même domaine et vérifie le total, les identifiants uniques et les cartes visibles. Elle ne transmet au site ni donnée du profil ni identifiant de connexion. Si le service ne répond pas, l’extension compare les premières cartes avec le dernier relevé. En cas d’écart non résolu, elle tente une lecture complète dans une fenêtre temporaire sans prendre le focus. Une lecture incomplète reste signalée. Une demande de connexion ou une limitation du service interrompt la lecture.
 
 STI3D identifie les modèles par leur lien MakerWorld. Le premier passage rapproche la liste complète du catalogue. Les suivants envoient les nouveautés. Le retrait d’un favori n’efface aucune fiche. Les transferts non confirmés restent dans le navigateur. Les poids et durées se complètent par un import manuel avec les poids. Cette synchronisation ne lance aucune impression et ne modifie ni les bobines ni les réglages Bambu.
 
