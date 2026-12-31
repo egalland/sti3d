@@ -58,6 +58,7 @@ export function storeSpool(db, form) {
   const spool = {
     ...prev, id: prev?.id ?? id(), date: form.date || "", color: form.color, slot, unweighed, incoming,
     amsLink:prev?.slot===slot&&prev.color===form.color&&prev.material===material?prev.amsLink??null:null,
+    pendingSignal:prev?.slot===slot&&!!prev?.pendingSignal,
     refill: !!form.refill,
     ...(slot && slot !== prev?.slot ? {assignedAt:now()} : {}),
     observedAt:prev && prev.slot===slot ? prev.observedAt : form.observedAt && !prev ? form.observedAt : null,

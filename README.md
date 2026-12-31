@@ -1,6 +1,16 @@
 # Strate 3D
 
-Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v42** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+Strate 3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v43** démarre avec un catalogue vide. L’extension MakerWorld **1.4.1**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Changer une bobine dans Filaments
+
+En haut de **Filaments**, ouvrir **EXT** ou un emplacement de l’AMS et choisir une bobine en réserve. Le changement s’enregistre immédiatement. L’ancienne bobine retourne en réserve. Les deux mouvements sont datés et conservent les poids. Cette commande fonctionne aussi sans relevé de la machine. Un choix manuel différent du signal reste en place jusqu’à ce que le profil de la machine corresponde.
+
+Pour suivre la bobine externe, ouvrir **EXT** et sélectionner le **profil Bambu** dont la pastille et le code couleur correspondent au porte-bobine utilisé. Activer ensuite **Auto EXT**. Sur les machines qui transmettent deux profils externes, un ancien profil peut rester affiché. Seule l’entrée choisie est suivie. Un changement d’entrée désactive Auto EXT jusqu’à sa réactivation. Le réglage automatique de l’AMS reste indépendant.
+
+Le relais du PC peut mettre le stock à jour même si le navigateur est fermé. Après deux relevés récents distincts et concordants, Strate associe la seule bobine en réserve dont la matière est compatible et la couleur identique. Un doublon, une nuance proche ou un conflit avec l’AMS demande un choix manuel. Deux bobines de même profil sont indiscernables pour la machine.
+
+Le relais lit le profil réglé dans Bambu. Un changement de stock dans Strate ne commande ni l’imprimante ni le chargement du filament. Les règles de décompte des impressions restent inchangées.
 
 ## Pièces, plateaux et tags
 

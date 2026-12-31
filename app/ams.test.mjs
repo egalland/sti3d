@@ -124,3 +124,26 @@ test("Relais PC → coffre · deux relevés, une seule nouvelle révision, aucun
   assert.equal(await publishRevision(env,sample(),2,time+20000,time+12000),null);
   assert.equal(env.objects.size,2);
 });
+
+test("Relais EXT · le choix du support persiste, même onglet fermé, et ne crée qu’un échange",async()=>{
+  const env=localServer(),db=sample();
+  db.settings={autoExt:true,externalSource:"Externe 2",autoAms:false};
+  await publishRevision(env,db,0,time-1000);
+  async function send(ms,observed=ms){
+    const live={at:iso(ms),phase:"IDLE",trays:[tray(red,"Externe 1",observed),tray(blue,"Externe 2",observed)]};
+    const req={op:"status",telemetry:"listening",live};
+    await pcAction(env.DB,req,time+ms);
+    await syncAms(env,relayInfo(req,time+ms).live,time+ms);
+  }
+  await send(0);
+  await send(7000,0);
+  assert.equal(env.objects.size,1);
+  await send(12000);
+  await send(20000);
+  assert.equal(env.objects.size,2);
+  const updated=env.latest();
+  assert.deepEqual(updated.spools.map(s=>s.remaining),db.spools.map(s=>s.remaining));
+  assert.deepEqual(updated.spools.filter(s=>s.slot==="Ext").map(s=>s.id),["blue"]);
+  assert.equal(updated.spools.find(s=>s.id==="external").slot,"");
+  assert.equal(updated.spools.flatMap(s=>s.history).length,2);
+});

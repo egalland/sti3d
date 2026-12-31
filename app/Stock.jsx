@@ -9,6 +9,8 @@ import "./stock.css";
 import "./reserves.css";
 import Workshop from "./workshop/Workshop.jsx";
 import AmsSync from "./workshop/AmsSync.jsx";
+import QuickSwap from "./workshop/QuickSwap.jsx";
+import {externalView} from "./ams.js";
 import {displayStock,mass,support,volume,windingRadius} from "./workshop/layout.js";
 import {normalizeSlot} from "./live-x2d.js";
 
@@ -156,7 +158,8 @@ export function Stock({ db, save, notify, inventory, feed, dark }) {
   const families=[...new Set(db.spools.map(type).filter(Boolean))].sort();
   const list = {active:[...mounted,...reserve], mounted, reserve, incoming, archived, low:alerts}[filter]
     .filter(s=>(!family||type(s)===family)&&fold(title(s)).includes(fold(query.trim())));
-  const data=displayStock(db.spools,inventory);
+  const mapped=externalView(inventory,db.settings.externalSource);
+  const data=displayStock(db.spools,mapped);
   const liveTrays=!!feed?.current?.trays?.length;
   const inventoryAnchor=useRef();
   const showHistory=id=>{select(id);setLimit(12);history.current?.scrollIntoView({block:"start",behavior:"smooth"})};
@@ -220,6 +223,7 @@ export function Stock({ db, save, notify, inventory, feed, dark }) {
       </div>
     </div>
     <Notice>{error}</Notice>
+    <QuickSwap {...{db,data,feed,busy,commit}}/>
     <Workshop data={data} feed={feed} dark={dark} edit={setEditor} history={showHistory}/>
     {inventory?.trays?.length>0 && <details className="ws-reports">
       <summary><i className={"dx-led "+(liveTrays?"dx-on":"")}/><b>{liveTrays?"X2D en direct":"Dernier relevé"}</b>
@@ -227,7 +231,7 @@ export function Stock({ db, save, notify, inventory, feed, dark }) {
         <span>{data.mismatches.length?data.mismatches.map(t=>t.label).join(", ")+" à vérifier":seenAt(inventory.at)}</span>
         <span className="ws-rep-title">Voir le relevé</span><ChevronDown size={16}/></summary>
       <p className="st-hint">Relevé {inventory.partial?"partiel ":""}du {seenAt(inventory.at)} · La vue utilise les couleurs du relevé et complète les emplacements manquants avec les fiches de stock. Seules les impressions terminées et attribuées peuvent débiter une bobine.</p>
-      <div className="st-live">{inventory.trays.map(t=>{
+      <div className="st-live">{mapped.trays.map(t=>{
         const slot=slotName(t.slot), existing=active.find(s=>slotName(s.slot)===slot);
         return <Action key={slot} onClick={()=>{setFilter("active");setEditor(existing||{slot,observedAt:t.at,unweighed:true,material:t.material,brand:"Non renseignée",color:t.color||"#888888"})}}>
           <i style={{background:t.color||"#888888"}}/>{slotLabel(slot)} · {t.material}{t.remainingPct!=null?" · ≈ "+t.remainingPct+" %":""} · {existing?"Modifier":"Ajouter"}

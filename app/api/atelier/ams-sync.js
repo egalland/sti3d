@@ -17,6 +17,13 @@ export async function syncAms(env,live,now){
     const object=await env.BUCKET.get(last.object);
     if(!object)throw Error("Révision de stock indisponible.");
     const db=await object.json();
+    // Un paquet déjà stable peut précéder un changement manuel de quelques
+    // secondes. Réexaminer ce canal après deux nouvelles observations.
+    for(const s of db.spools){
+      if(!s.pendingSignal||!s.slot)continue;
+      const key=s.slot==="Ext"?db.settings?.externalSource:s.slot;
+      if(Date.parse(stable.get(key)?.at)<Date.parse(s.assignedAt))delete state[key];
+    }
     const next=autoAssign(db,stable,current,now);
     if(next!==db){
       validate(next);
