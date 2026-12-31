@@ -1,4 +1,4 @@
-// Invoked by the manual collection action only. No listener or polling on load.
+// Collect a manual selection or the personal list in a worker-owned tab.
 (() => {
   "use strict";
   const LIMIT = 55000, IDLE = 5500;
@@ -10,9 +10,18 @@
   const content = doc => doc.querySelector("main,[role=main]") || doc.body;
   const modelId = url => /^https:\/\/makerworld\.com\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?models\/([1-9]\d*)(?:-[^/?#\\\s]+)?\/?(?:#profileId-[1-9]\d*)?$/i.exec(url)?.[1];
 
-  function blocked(doc) {
-    const challenge = /^(?:just a moment|un instant|attention required|security verification|vérification de sécurité|verify (?:that )?you are human|vérifiez que vous êtes humain|captcha|access denied|accès refusé)/i;
+  function blocked(doc, watch) {
+    const challenge = /^(?:just a moment|un instant|attention required|security verification|vérification de sécurité|verify (?:that )?you are human|vérifiez que vous êtes humain|captcha|access denied|accès refusé|checking your browser|too many requests)/i;
     if (challenge.test(doc.title?.trim())) return true;
+    if (watch) {
+      const login = /^(?:sign[ -]?in|log[ -]?in|connexion|se connecter|connectez-vous|please (?:log|sign) in|verification required|vérification requise)\b/i;
+      if (login.test(doc.title?.trim())) return true;
+      const gates = '#cf-challenge-running,#challenge-stage,[role=dialog] [data-sitekey],input[type=password]';
+      if ([...doc.querySelectorAll(gates)].some(shown)) return true;
+      for (const el of doc.querySelectorAll('h1,[role=dialog],dialog[open],[aria-modal=true],[role=alert]')) {
+        if (shown(el) && [label(el),el.getAttribute("aria-label")].some(s => login.test(s) || challenge.test(s))) return true;
+      }
+    }
     return [...doc.querySelectorAll('h1,[role=alert],#challenge-form,#challenge-running,iframe[src*="challenges.cloudflare.com"],iframe[title*="captcha" i]')]
       .some(el => shown(el) && (el.matches('iframe,#challenge-form,#challenge-running') || challenge.test(label(el))));
   }
@@ -69,11 +78,13 @@
     });
   }
 
-  async function collect(doc, win, signal, progress) {
+  async function collect(doc, win, signal, progress, watch) {
     const X = globalThis.StrateExtract, url = win.location.href;
     const denied = reason => ({items:[], complete:false, reason});
     if (!X?.isCollection(url)) return denied("Ouvre une collection MakerWorld.");
     const found = new Map(), started = Date.now(), positions = new Map();
+    const deadline = watch ? watch.deadline : started + LIMIT;
+    const pause = ms => wait(win, Math.min(ms, Math.max(0, deadline - Date.now())), signal);
     const finish = (reason = "") => ({items:[...found.values()], complete:!reason, reason});
     const same = () => win.location.href === url && (!win.document || win.document === doc);
     const isPage = el => el === (doc.scrollingElement || doc.documentElement || doc.body);
@@ -84,13 +95,21 @@
       else if (el.scrollTo) el.scrollTo({top:y, left:x, behavior:"instant"});
       else el.scrollTop = y;
     }
-    let expected = null, notified, idleSince = started, previousTop = -1, matched = false;
+    let expected = null, notified, idleSince = started, previousTop = -1, matched = false, identified = false;
+    const unknown = "La collection personnelle n’a pas pu être confirmée.";
     try {
       while (true) {
         if (signal?.aborted) return denied("Import annulé.");
-        if (!same()) return denied("La page a changé pendant l’import.");
-        if (blocked(doc)) return denied("MakerWorld demande une vérification. Termine-la avant de relancer l’import.");
-        if (Date.now() - started >= LIMIT) return finish("Délai atteint. La collection peut être incomplète.");
+        if (!same() || (watch && watch.url !== url)) return denied("La page a changé pendant l’import.");
+        if (blocked(doc, watch)) return denied(watch ? "MakerWorld demande une vérification ou une connexion." :
+          "MakerWorld demande une vérification. Termine-la avant de relancer l’import.");
+        if (watch && !X.isOwnCollection(doc, url)) {
+          if (identified || X.ownCollectionURL(doc, url) || Date.now() >= Math.min(deadline,started+16000)) return denied(unknown);
+          await pause(350);
+          continue;
+        }
+        identified = true;
+        if (Date.now() >= deadline) return finish("Délai atteint. La collection peut être incomplète.");
         const total = count(doc, url);
         if (total !== null && expected !== null && total !== expected && expected > 0)
           return denied("Le nombre de modèles a changé. Relance l’import sur la collection voulue.");
@@ -98,6 +117,11 @@
 
         const before = found.size;
         const items = X.collection(doc, win.location.href);
+        // The account menu can render well before the first page of cards.
+        if (watch && !found.size && !items.length && total !== 0 && Date.now() - started < 18000) {
+          await pause(450);
+          continue;
+        }
         const links = [...(content(doc)?.querySelectorAll('a[href*="/models/"]') || [])];
         const ids = new Set(items.map(item => modelId(item?.url)));
         const valid = new Set();
@@ -126,7 +150,7 @@
         if (expected === found.size && (expected > 0 || Date.now() - started >= 1800)) {
           if (matched) return finish();
           matched = true;
-          await wait(win, 280, signal);
+          await pause(280);
           continue;
         }
         matched = false;
@@ -143,16 +167,24 @@
             ? "Le nombre total de modèles n’est pas indiqué. Seules les cartes chargées sont disponibles."
             : "Le chargement s’est arrêté avant la fin de la collection.");
         }
-        const next = initial && current > 1 ? 0 : Math.min(end, current + Math.max(1, Math.floor(height * .8)));
+        let step = Math.max(1, Math.floor(height * .8));
+        if (watch && cards.length) {
+          // Hidden tabs can have one timer tick per second. Advance to the
+          // last rendered row, never past unmounted rows of a virtual list.
+          const edge = isPage(el) ? 0 : el.getBoundingClientRect?.().top;
+          const last = cards.at(-1).getBoundingClientRect?.().bottom;
+          if (Number.isFinite(last - edge)) step = Math.max(step, Math.floor(last - edge - height * .25));
+        }
+        const next = initial && current > 1 ? 0 : Math.min(end, current + step);
         const moving = Math.abs(next - current) > 1;
         if (moving) move(el, next);
-        await wait(win, Math.min(moving ? 280 : 450, Math.max(0, LIMIT - (Date.now() - started))), signal);
+        await pause(moving ? 280 : 450);
       }
     } catch {
       return denied("Lecture de la collection interrompue. Vérifie la page puis réessaie.");
     } finally {
       // Do not move the next page if MakerWorld has already navigated away.
-      if (same()) for (const [el, pos] of [...positions].reverse()) {
+      if (!watch && same()) for (const [el, pos] of [...positions].reverse()) {
         try { if (top(el) !== pos.y) move(el, pos.y); } catch { /* Detached virtual list. */ }
       }
     }

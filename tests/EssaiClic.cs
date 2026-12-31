@@ -30,8 +30,10 @@ internal static class EssaiClic{
             if(File.Exists(dest))continue;
             var bytes=File.ReadAllBytes(Path.Combine("extension",f));
             if(f=="manifest.json"){
-                var version=Paquet.Manifest(bytes,true).ToString();
-                bytes=Paquet.Utf8.GetBytes(Paquet.Utf8.GetString(bytes).Replace("\""+version+"\"","\"1.4.0\""));
+                var previous=Paquet.Decode(bytes);
+                previous["version"]="1.4.2";
+                previous["permissions"]=new[]{"storage"};
+                bytes=Paquet.Utf8.GetBytes(Paquet.Json.Serialize(previous));
             }
             File.WriteAllBytes(dest,bytes);
         }

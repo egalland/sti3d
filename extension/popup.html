@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="popup.css">
-  <title>Strate 3D pour MakerWorld</title>
+  <title>STI3D pour MakerWorld</title>
   <script defer src="popup.js"></script>
   <script defer src="maj-popup.js"></script>
 </head>
@@ -16,12 +16,12 @@
         <path d="M2 15.5 16 23l14-7.5-4-2.2L16 19 6 13.3Z" fill="#141619"/>
         <path d="M2 9.5 16 17l14-7.5L16 2Z" fill="#fa4b1b"/>
       </svg>
-      Strate 3D
+      STI3D
     </div>
-    <button id="open" class="link">Ouvrir Strate</button>
+    <button id="open" class="link">Ouvrir STI3D</button>
   </header>
   <main>
-    <section class="updates" aria-label="Mise à jour de Strate 3D">
+    <section class="updates" aria-label="Mise à jour de STI3D">
       <div class="row">
         <strong id="edition">Extension</strong>
         <button id="upgrade" type="button"><span id="bang" hidden>!</span><span id="upgrade-label">Mettre à jour</span></button>
@@ -45,7 +45,7 @@
       <p id="profile" hidden></p>
       <p id="estimate" hidden></p>
       <p id="description"></p>
-      <button id="add" class="primary" hidden>Ajouter à Strate</button>
+      <button id="add" class="primary" hidden>Ajouter à STI3D</button>
       <p id="status" role="status" hidden></p>
     </section>
     <section class="auto">
@@ -53,14 +53,29 @@
         <strong>Synchronisation automatique</strong>
         <input type="checkbox" role="switch" id="auto" disabled aria-describedby="hint">
       </label>
-      <p id="hint">Transfère les modèles chargés dans ta liste personnelle et les ajouts confirmés sur une fiche.</p>
-      <button id="mine" class="link" hidden>Ouvrir mes collections</button>
+      <p id="hint">À l’ouverture de Brave, puis toutes les 30 min environ tant que Brave reste ouvert et que tu es connecté à MakerWorld et à STI3D.</p>
+      <div id="watch" role="status" hidden>
+        <p id="watchSetup" hidden><a href="https://makerworld.com/" target="_blank" rel="noopener noreferrer">Ouvre MakerWorld</a> une fois avec ton compte pour repérer tes collections.</p>
+        <div id="watchInfo" hidden>
+          <div class="row"><strong id="watchPhase"></strong><span id="watchNext"></span></div>
+          <p id="watchLast" hidden></p>
+          <p id="watchMessage" hidden></p>
+        </div>
+      </div>
+      <div class="watchActions">
+        <button id="mine" class="link" hidden>Ouvrir mes collections</button>
+        <button id="watchNow" type="button" class="link" hidden disabled>Vérifier maintenant</button>
+      </div>
+      <details class="watchHelp">
+        <summary>Quels modèles sont envoyés ?</summary>
+        <p>Seules les nouvelles cartes de tes collections sont envoyées à STI3D. La vérification utilise des onglets temporaires en arrière-plan. Pour récupérer les poids, lance un import manuel avec les poids.</p>
+      </details>
     </section>
     <section class="summary">
       <div class="row"><i aria-hidden="true"></i><strong id="pending">File de transfert</strong></div>
       <p id="last"></p>
     </section>
   </main>
-  <footer>Les modèles en attente restent dans ce navigateur jusqu’à confirmation de Strate.</footer>
+  <footer>Les modèles en attente restent dans ce navigateur jusqu’à confirmation de STI3D.</footer>
 </body>
 </html>

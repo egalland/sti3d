@@ -1,4 +1,6 @@
-# Strate 3D pour MakerWorld · 1.4.2
+# Strate 3D pour MakerWorld · 1.5.0
+
+Si tu utilises l’assistant Windows 1.4.2, actualise-le avec le paquet 1.5.0 avant de recharger l’extension. Cette version ajoute l’autorisation de planifier les contrôles avec les alarmes du navigateur. Les domaines accessibles restent les mêmes.
 
 Dans Brave, ouvre l’extension et clique sur **Mettre à jour**. Une seule autorisation facultative est demandée au premier clic pour joindre l’assistant Windows. Lorsque le bouton affiche **! Installer la …**, un clic sauvegarde les fichiers, applique la version signée et recharge l’extension. Le journal et les réglages restent en place. Si une page était en cours de modification, termine la saisie puis actualise-la.
 
@@ -43,7 +45,11 @@ En fin d’import, vérifie les profils incomplets. **Réessayer les profils inc
 
 ## Synchronisation facultative
 
-Le mode automatique est désactivé au départ. Active-le dans l’extension puis ouvre ta liste personnelle **Collections → Models** depuis la navigation MakerWorld. Fais défiler la page jusqu’en bas. L’extension suit les cartes chargées au fil du défilement quand elle peut confirmer que la liste est la tienne. Le raccourci **Ouvrir mes collections** apparaît quand le lien du compte est identifiable.
+Le mode automatique est désactivé à la première installation. Active **Synchronisation automatique** dans l’extension et ouvre une fois MakerWorld avec ton compte. L’extension reconnaît le lien personnel de la barre de navigation. Un réglage et un compte déjà reconnus sont conservés. Après un changement de compte, vérifie que la file est vide, désactive puis réactive le suivi et reviens sur MakerWorld avec le bon compte.
+
+Au démarrage puis toutes les 30 minutes environ, l’extension ouvre ta liste personnelle dans un onglet inactif. Elle vérifie son propriétaire, parcourt les cartes et rapproche la première lecture du catalogue. Un index local des identifiants limite ensuite les envois aux nouveautés. L’extension ouvre un onglet temporaire de STI3D si nécessaire. Chaque onglet temporaire est fermé après usage s’il n’a pas été repris, épinglé ou redirigé. Le suivi ne supprime aucune fiche.
+
+Garde le navigateur ouvert avec les deux sessions connectées. Les sites eux-mêmes peuvent rester fermés. Le panneau affiche la dernière lecture complète et la prochaine échéance. **Vérifier maintenant** lance une lecture anticipée. Si une connexion ou une vérification est demandée, termine-la sur le site concerné. Le navigateur peut décaler les contrôles en veille. Une lecture partielle est signalée et les prochaines vérifications reprennent la liste.
 
 Le suivi facultatif des ajouts ne lance aucune lecture en série. Pour compléter toutes les estimations en une fois, lance l’import manuel de la collection.
 
@@ -57,7 +63,7 @@ Sur une fiche, après un clic de sauvegarde, l’extension attend un état ou un
 
 Pour la collection, l’extension lit les cartes et les fiches affichées sur MakerWorld. Le titre et le lien sont transmis avec les informations disponibles sur le profil, la durée, la matière, la masse, la licence et le lien de couverture. L’import de la collection ne télécharge ni fichier 3MF ni image. Les estimations absentes ou ambiguës restent vides. Les estimations visibles du profil ne prouvent pas la consommation d’une impression réelle.
 
-Les transferts restent dans le stockage local du navigateur jusqu’à confirmation par Strate, par lots de 60 modèles maximum. Le transfert automatique reprend à l’ouverture du site privé. Désactiver le mode automatique interrompt les nouvelles détections et laisse les demandes déjà faites dans la file. Avant de désinstaller l’extension ou de changer de compte, vérifie que la file est vide. Sa suppression efface les demandes locales restantes.
+Les transferts restent dans le stockage local du navigateur jusqu’à confirmation par Strate, par lots de 60 modèles maximum. Le transfert automatique reprend lors des contrôles périodiques ou à l’ouverture du site privé. Désactiver le mode automatique interrompt les nouvelles détections et laisse les demandes déjà faites dans la file. Avant de désinstaller l’extension ou de changer de compte, vérifie que la file est vide. Sa suppression efface les demandes locales restantes.
 
 Les autorisations d’accès aux sites restent limitées à makerworld.com, www.makerworld.com et au domaine de Strate. Aucune clé à saisir, aucun accès aux cookies. Les identifiants de profil de la collection importée sont repris depuis ton espace privé. Les prix et le stock restent dans Strate. La progression et les fiches du dernier import sont conservées dans le navigateur pour permettre les reprises. L’onglet de lecture ouvre les pages du site et peut donc ajouter des visites à l’historique de navigation.
 

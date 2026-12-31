@@ -9,7 +9,7 @@ import './maker.css'
 function summary({added,updated}){
   return added||updated?'MakerWorld · '+added+' ajout'+(added===1?'':'s')+' · '+updated+' mise'+(updated===1?'':'s')+' à jour':'Tous ces modèles sont déjà à jour.'
 }
-export function MakerBridge({db,save,notify,saving,dialog,modal,detected}){
+export function MakerBridge({db,save,notify,saving,dialog,modal,detected,setWatch}){
   const current=useRef()
   const [progress,setProgress]=useState(null)
   const [dismissed,dismiss]=useState(false)
@@ -20,6 +20,16 @@ export function MakerBridge({db,save,notify,saving,dialog,modal,detected}){
     async function receive(event){
       if(event.source!==window||event.origin!==location.origin)return
       const msg=event.data
+      if(msg?.type==='strate.mw.watch.v1'){
+        const v=msg.watch
+        if(!v||!['idle','reading','sending','error'].includes(v.phase)||
+           ![v.at,v.next,v.count,v.pending].every(n=>Number.isSafeInteger(n)&&n>=0)||
+           v.at>8640000000000000||v.next>8640000000000000)return
+        const data={auto:v.auto===true,linked:v.linked===true,phase:v.phase,at:v.at,next:v.next,
+          count:v.count,pending:v.pending,message:typeof v.message==='string'?v.message.slice(0,180):''}
+        setWatch(prev=>JSON.stringify(prev)===JSON.stringify(data)?prev:data)
+        return
+      }
       if(msg?.type==='strate.mw.progress.v1'){
         const r=msg.run
         if(!r||!['collect','waiting','reading','done','paused','stopped'].includes(r.phase)||
@@ -74,7 +84,17 @@ function parse(raw){
   if(!Array.isArray(list)||list.length>60)throw Error('Envoie jusqu’à 60 modèles à la fois.')
   return list.map(readMaker)
 }
-export function MakerPanel({db,save,notify,installed,focusMaker,filtered}){
+const watchTime=at=>new Date(at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})
+function watchLabel(w){
+  if(!w?.auto)return ''
+  if(!w.linked)return 'Connexion à MakerWorld requise'
+  if(w.phase==='reading')return 'Lecture en cours…'
+  if(w.phase==='sending')return 'Envoi en cours…'
+  if(w.phase==='error')return 'Vérification à reprendre'
+  if(w.pending)return w.pending+' en attente'
+  return w.at?'Vérifiée à '+watchTime(w.at):'Suivi automatique actif'
+}
+export function MakerPanel({db,save,notify,installed,focusMaker,filtered,watch}){
   const [open,toggle]=useState(false),[raw,write]=useState(''),[busy,wait]=useState(false)
   const count=db.models.filter(m=>m.makerworld&&m.status!=='archived').length
   let rows=[],error=''
@@ -95,12 +115,18 @@ export function MakerPanel({db,save,notify,installed,focusMaker,filtered}){
     <div className="mw-top">
       <button className="mw-title" aria-expanded={open} onClick={()=>toggle(!open)}><Layers3 size={18}/>MakerWorld <ChevronDown size={15}/></button>
       {count>0&&<button className="mw-filter" aria-pressed={filtered} onClick={()=>focusMaker(!filtered)}>{filtered?<><Check size={14}/>Tout afficher</>:count+' modèle'+(count===1?'':'s')}</button>}
-      <button className="mw-state" onClick={()=>toggle(!open)}><Puzzle size={15}/>{installed?'Extension active · v'+installed:'Ajouter l’extension'}</button>
+      <button className="mw-state" onClick={()=>toggle(!open)}><Puzzle size={15}/>{watchLabel(watch)&&<span>{watchLabel(watch)} ·</span>}{installed?'Extension active · v'+installed:'Ajouter l’extension'}</button>
     </div>
     {open&&<div className="mw-body">
       <div>
-        <h3>Depuis Brave ou Chrome</h3>
-        <p>Ouvre ta collection MakerWorld puis clique sur « Importer la collection avec les poids » dans l’extension. Laisse la liste ouverte pendant le défilement. Les profils sont ensuite lus dans un seul onglet en arrière-plan.</p>
+        <h3>Synchronisation automatique</h3>
+        {watch?.auto&&watch.linked?<p role="status">
+          {watch.at>0&&<>Dernière lecture complète le {new Date(watch.at).toLocaleDateString('fr-FR')} à {watchTime(watch.at)} · {watch.count} modèle{watch.count===1?'':'s'} sur MakerWorld. </>}
+          {watch.message&&<>{watch.message} </>}{watch.next>Date.now()&&<>Prochaine vérification vers {watchTime(watch.next)}.</>}
+        </p>:<p>Active le suivi dans l’extension 1.5.0 ou plus récente, puis ouvre MakerWorld une fois avec ton compte.</p>}
+        <p>Garde Brave ou Chrome ouvert et les deux sessions connectées. L’extension vérifie les nouveautés toutes les 30 minutes environ, même si les deux onglets sont fermés. Tes fiches existantes restent dans STI3D.</p>
+        <h3>Poids et durées</h3>
+        <p>Pour compléter les estimations, ouvre ta collection MakerWorld et clique sur « Importer la collection avec les poids » dans l’extension. Laisse la liste ouverte pendant le défilement.</p>
         <p>STI3D utilise ton profil enregistré ou celui sélectionné par défaut sur MakerWorld. Il recalcule les coûts à partir des grammes, de la durée, du stock et des tarifs de l’atelier.</p>
         {installed==='1.0.0'&&<p>Pour lire la collection entière, installe la version 1.1.0 puis recharge les onglets.</p>}
         <a className="btn small" href="/extensions/strate-makerworld-manuel.zip" download><Download size={15}/>Télécharger l’extension</a>

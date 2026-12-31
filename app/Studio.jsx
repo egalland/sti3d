@@ -77,6 +77,7 @@ export default function Studio(){
   const currentInventory=liveInventory(feed.current)||inventory
   const [planning,plan]=useState(null)
   const [installed,detected]=useState('')
+  const [watch,setWatch]=useState(null)
   const [toast,setToast]=useState(''), [drag,setDrag]=useState(false)
   const [ui,setUI]=useState({q:'',favorites:false,list:false,category:'',status:'',source:'',material:'',tag:'',sort:0})
   const timer=useRef(),cur=useRef(),saving=useRef(false),dialog=useRef(),dragDepth=useRef(0)
@@ -118,7 +119,7 @@ export default function Studio(){
     window.addEventListener('focus',focus)
     window.addEventListener('online',focus)
     document.addEventListener('visibilitychange',focus)
-    function route(){const hash=location.hash.slice(1);setPage([...pages.map(p=>p[0]),'printer'].includes(hash)?hash:'collection');setModal(null);window.scrollTo(0,0)}
+    function route(){const hash=location.hash.slice(1);setPage([...pages.map(p=>p[0]),'printer','maker-sync'].includes(hash)?hash:'collection');setModal(null);window.scrollTo(0,0)}
     window.addEventListener('hashchange',route)
     return ()=>{
       active=false
@@ -176,6 +177,14 @@ export default function Studio(){
     return ()=>{for(const [name,fn] of Object.entries(events))window.removeEventListener(name,fn)}
   },[db,modal])
   if(!db)return <main className="loading"><WorkshopLogo/>{error?<><p>{error}</p><button className="btn" onClick={()=>refresh(true)}>Réessayer</button></>:<LoaderCircle className="spin"/>}</main>
+  // An inactive receiver only needs the vault and the authenticated transfer
+  // bridge. Opening it must not start a Bambu history sync or fetch every cover.
+  if(page==='maker-sync')return <main className="loading">
+    <WorkshopLogo/>
+    <p role="status">{toast||'Synchronisation de la collection MakerWorld'}</p>
+    <a className="btn" href="#collection">Voir ma collection</a>
+    <MakerBridge {...{db,save,notify,saving,dialog,modal,detected,setWatch}}/>
+  </main>
   return <>
     <header className="top studio-nav"><div className="wrap topInner">
       <a className="brand" href="#collection" onClick={()=>openNav(false)}><WorkshopLogo/><span title="Version du site" className="dx-version">{versionLabel}</span></a>
@@ -197,8 +206,8 @@ export default function Studio(){
       {!['collection','file','stock','journal','galerie'].includes(page)&&<div className="headline"><h1>{page==='printer'?'Imprimante':pages.find(p=>p[0]===page)?.[1]}</h1>{['stats','printer'].includes(page)&&<button className="btn primary" onClick={()=>record()}><Plus size={19}/>Impression</button>}</div>}
       {page==='printer'&&<Direct feed={feed}/>}
       <JournalSyncPanel page={page}><AutoSync {...{db,save,page,cur,saving,dialog,replace,notify,setInventory,installed}}/></JournalSyncPanel>
-      <MakerBridge {...{db,save,notify,saving,dialog,modal,detected}}/>
-      {page==='collection'&&<Collection {...ctx} installed={installed} ui={ui} setUI={setUI}/>}
+      <MakerBridge {...{db,save,notify,saving,dialog,modal,detected,setWatch}}/>
+      {page==='collection'&&<Collection {...ctx} watch={watch} installed={installed} ui={ui} setUI={setUI}/>}
       {page==='file'&&<Atelier {...ctx} feed={feed} inventory={currentInventory} planning={planning} consume={()=>plan(null)}/>}
       {page==='journal'&&<Journal {...ctx} tag={pieceTag} setTag={setPieceTag} settings={settings}/>}
       {page==='galerie'&&<Gallery {...ctx} tag={pieceTag} setTag={setPieceTag}/>}

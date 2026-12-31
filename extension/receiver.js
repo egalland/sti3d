@@ -10,6 +10,7 @@
     waiting = true;
     try {
       const result = await chrome.runtime.sendMessage({ op:"take" });
+      if (result?.watch) post({type:"strate.mw.watch.v1",watch:result.watch});
       if (result?.run) post({type:"strate.mw.progress.v1",run:result.run});
       if (!result?.batch) return;
       const { id, items } = result.batch;
@@ -66,18 +67,14 @@
       return;
     }
     if (message?.op !== "drain") return;
-    reply(true);
+    reply(ready);
     void drain();
   });
   installed();
   window.addEventListener("load", () => {
     installed();
-    setTimeout(() => {
-      if (!ready) {
-        ready = true;
-        void drain();
-      }
-    }, 3500);
+    // Only the authenticated app signals readiness after it has loaded the vault.
+    // The sign-in page can stay open indefinitely without receiving collection data.
   }, { once:true });
   setInterval(drain, 15000);
 })();

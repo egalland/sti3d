@@ -70,7 +70,7 @@ test("Pas de redémarrage si déjà à jour, pas de régression",async()=>{
  const h=harness({grant:true,native:()=>({ok:true,version:"1.4.0",latest:"1.4.0",online:true})});
  assert.equal((await h.send(apply)).available,false);assert.equal(h.timers.length,0);
 });
-test("Un clic depuis la version 1.4.0 applique une nouvelle version sur copie et conserve le stockage",
+test("Depuis la 1.4.2, le nouvel assistant applique la mise à jour sur copie et conserve le stockage",
  {skip:!process.env.STRATE_TEST_DIR},async()=>{
    const folder=process.env.STRATE_TEST_DIR,latest=JSON.parse(js("manifest.json")).version;
    const native=action=>{
@@ -80,12 +80,14 @@ test("Un clic depuis la version 1.4.0 applique une nouvelle version sur copie et
        [folder,"chrome-extension://"+id+"/"],{input:Buffer.concat([header,x]),windowsHide:true});
      assert.equal(b.readUInt32LE(),b.length-4);return JSON.parse(b.subarray(4));
    };
-   const h=harness({grant:true,native,state:{pending:[{key:"en attente"}],auto:true}});
+   const manifest=()=>JSON.parse(fs.readFileSync(path.join(folder,"copie","manifest.json"),"utf8"));
+   const h=harness({version:"1.4.2",grant:true,native,state:{pending:[{key:"en attente"}],auto:true}});
    h.show();await turn();assert.equal(h.el["upgrade-label"].textContent,"Installer la "+latest);
+   assert.equal(manifest().version,"1.4.2");assert.deepEqual(manifest().permissions,["storage"]);
    assert.equal(h.timers.length,0);
    await h.click();
    assert.equal(h.timers.length,1);h.timers[0]();assert.equal(h.calls.at(-1),"reload");
-   assert.equal(JSON.parse(fs.readFileSync(path.join(folder,"copie","manifest.json"),"utf8")).version,latest);
+   assert.equal(manifest().version,latest);assert.deepEqual(manifest().permissions,["storage","alarms"]);
    assert.equal(fs.readdirSync(path.join(folder,"test","Sauvegardes")).length,1);
    assert.equal(h.storage.mwQueueV1.pending.length,1);assert.equal(h.storage.mwQueueV1.auto,true);
    const v=harness({grant:true,native,version:latest});v.show();await turn();await v.click();

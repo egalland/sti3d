@@ -40,12 +40,16 @@ internal static class Paquet {
     }
     internal static Version Manifest(byte[] b,bool strict){
         var m=Decode(b);
-        Check(m!=null&&(string)m["name"]==Name&&Convert.ToInt32(m["manifest_version"])==3&&
+        Check(m!=null&&m.ContainsKey("version"),"Version du manifeste manquante.");
+        var version=VersionOf(m["version"] as string);
+        // La 1.4.2 doit rester vérifiable comme installation et comme archive précédente.
+        string permissions=version>=new Version(1,5,0)?"[\"storage\",\"alarms\"]":"[\"storage\"]";
+        Check((string)m["name"]==Name&&Object.Equals(m["manifest_version"],3)&&
             !m.ContainsKey("key")&&!m.ContainsKey("update_url")&&
             Json.Serialize(m["background"])=="{\"service_worker\":\"worker.js\"}"&&
-            Json.Serialize(m["permissions"])=="[\"storage\"]"&&Json.Serialize(m["host_permissions"])==
+            Json.Serialize(m["permissions"])==permissions&&Json.Serialize(m["host_permissions"])==
             "[\"https://makerworld.com/*\",\"https://www.makerworld.com/*\",\""+Site+"/*\"]","Ce dossier ne correspond pas à Strate 3D.");
-        if(strict){
+        if(strict||version>=new Version(1,4,2)){
             string[] keys={"manifest_version","name","description","version","minimum_chrome_version","permissions","optional_permissions","host_permissions","action","background","content_scripts"};
             Check(m.Count==keys.Length&&keys.All(k=>m.ContainsKey(k))&&Json.Serialize(m["optional_permissions"])=="[\"nativeMessaging\"]"&&
                 Json.Serialize(m["action"])=="{\"default_title\":\"Strate 3D pour MakerWorld\",\"default_popup\":\"popup.html\"}"&&
@@ -54,7 +58,7 @@ internal static class Paquet {
                 "{\"matches\":[\""+Site+"/*\"],\"js\":[\"receiver.js\"],\"run_at\":\"document_start\"}]",
                 "Autorisations ou contenu du manifeste modifiés. Vérifie la version manuellement.");
         }
-        return VersionOf((string)m["version"]);
+        return version;
     }
     internal static byte[] Read(Stream src,int limit){
         using(var temp=new MemoryStream()){

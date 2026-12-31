@@ -49,7 +49,7 @@ globalThis.StrateUpgrades=({popupUrl,load,serialize,active,siteTabs,message,hist
     try{
       if(checking)await checking.catch(()=>{});
       const s=await load();
-      if(historyBusy()||s.lease?.expires>Date.now()||active(s.run)&&s.run.phase!=="paused")
+      if(historyBusy()||s.watch?.job||s.lease?.expires>Date.now()||active(s.run)&&s.run.phase!=="paused")
         return {ok:false,error:"Un transfert est en cours. Termine-le ou mets la collection en pause puis réessaie."};
       const result=await native("apply");
       last=null;

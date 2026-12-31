@@ -40,6 +40,28 @@ internal static class Verifications {
     static string Snapshot(string folder){
         return String.Join("|",Directory.GetFiles(folder).OrderBy(f=>f).Select(f=>Path.GetFileName(f)+":"+Paquet.Digest(File.ReadAllBytes(f))));
     }
+    static byte[] Encode(Dictionary<string,object> m){return Paquet.Utf8.GetBytes(Paquet.Json.Serialize(m));}
+    static void CheckPermissions(byte[] current){
+        foreach(bool strict in new[]{true,false}){
+            var m=Paquet.Decode(current);
+            m["version"]="1.5.0";
+            Is(Paquet.Manifest(Encode(m),strict)==new Version(1,5,0),"1.5.0 avec storage puis alarms");
+            foreach(var wrong in new[]{new[]{"storage"},new[]{"alarms","storage"},new[]{"storage","alarms","tabs"},new[]{"storage","alarms","alarms"}}){
+                m["permissions"]=wrong;
+                Reject(()=>Paquet.Manifest(Encode(m),strict),"permissions refusées · "+String.Join(", ",wrong));
+            }
+            m["permissions"]=new[]{"storage","alarms"};
+            m["version"]="1.4.2";
+            Reject(()=>Paquet.Manifest(Encode(m),strict),"alarms refusée en 1.4.2");
+            m["permissions"]=new[]{"storage"};
+            Is(Paquet.Manifest(Encode(m),strict)==new Version(1,4,2),"1.4.2 avec storage seul");
+            m["optional_permissions"]=new[]{"nativeMessaging","tabs"};
+            Reject(()=>Paquet.Manifest(Encode(m),strict),"permission facultative supplémentaire");
+            m["optional_permissions"]=new[]{"nativeMessaging"};
+            m["optional_host_permissions"]=new[]{"https://atelier.example.invalid/*"};
+            Reject(()=>Paquet.Manifest(Encode(m),strict),"hôte facultatif supplémentaire");
+        }
+    }
     public static int Main(string[] args){
         var root=Path.GetFullPath(args[0]);
         Paquet.Check(Path.GetFileName(root).StartsWith("essai-maj-")&&
@@ -50,12 +72,15 @@ internal static class Verifications {
         Directory.CreateDirectory(home);
         // Build a synthetic previous version and a new package signed only for this process.
         var content=Paquet.Files.ToDictionary(k=>k,k=>File.ReadAllBytes(Path.Combine("extension",k)));
+        CheckPermissions(content["manifest.json"]);
         foreach(var file in content){
             if(file.Key=="maj.js"||file.Key=="maj-popup.js")continue;
             var bytes=file.Value;
             if(file.Key=="manifest.json"){
-                var version=Paquet.Manifest(bytes,true).ToString();
-                bytes=Paquet.Utf8.GetBytes(Paquet.Utf8.GetString(bytes).Replace("\""+version+"\"","\"1.3.0\""));
+                var previous=Paquet.Decode(bytes);
+                previous["version"]="1.3.0";
+                previous["permissions"]=new[]{"storage"};
+                bytes=Encode(previous);
             }
             File.WriteAllBytes(Path.Combine(old,file.Key),bytes);
         }

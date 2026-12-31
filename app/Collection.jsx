@@ -30,7 +30,7 @@ export function MiniInfo({meta}){
 }
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const sorts=['Ordre du catalogue','Plus récents','Nom A – Z','Durée estimée','Poids estimé','Plus imprimés']
-export default function Collection({db,update,openModel,openImport,record,notify,ui,setUI,installed,save}){
+export default function Collection({db,update,openModel,openImport,record,notify,ui,setUI,installed,save,watch}){
   const [filters,setFilters]=useState(false), [menu,setMenu]=useState('')
   const search=useRef(null)
   const {q,favorites,list,category,status,source,material,tag,sort}=ui
@@ -74,7 +74,7 @@ export default function Collection({db,update,openModel,openImport,record,notify
       <h1>Ma collection <span className="total">{models.length}</span></h1>
       <button className="btn primary" onClick={()=>openImport()}><Plus size={20} strokeWidth={2.2}/>Importer</button>
     </div>
-    <MakerPanel {...{db,save,notify,installed,focusMaker}} filtered={!!ui.maker}/>
+    <MakerPanel {...{db,save,notify,installed,focusMaker,watch}} filtered={!!ui.maker}/>
     <div className="tools">
       <label className="searchbox"><Search size={19}/><input ref={search} value={q} type="search" aria-label="Rechercher" placeholder="Rechercher un modèle…" onChange={e=>patch({q:e.target.value})}/>{!q&&<kbd>/</kbd>}</label>
       <button className={'btn filt '+(filters||nFilters?'active':'')} onClick={()=>setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={17}/>Filtres {nFilters>0&&<b>{nFilters}</b>}</button>

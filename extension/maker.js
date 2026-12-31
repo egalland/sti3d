@@ -2,9 +2,37 @@
   "use strict";
   if (self !== top) return;
   const X = globalThis.StrateExtract;
-  X.observeProfile(document, window);
+  const initialURL = location.href, deadline = Date.now() + 73000;
   const send = msg => chrome.runtime.sendMessage(msg);
   let collector, reader;
+  let starting = true, requestedAuto, watch, cancelledToken;
+  async function watchCollection({token,url}) {
+    const controller = new AbortController();
+    controller.token = token;
+    watch = controller;
+    const cancel = () => controller.abort();
+    const visible = () => { if (document.visibilityState === "visible") cancel(); };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pagehide", cancel);
+    try {
+      visible();
+      if (controller.signal.aborted) return;
+      const rejected = {items:[],complete:false,reason:"La collection personnelle n’a pas pu être confirmée."};
+      let result = rejected;
+      try {
+        if (initialURL === url && location.href === url && X.isCollection(url)) {
+          result = await StrateScroll.collect(document, window, controller.signal, undefined, {url,deadline});
+          if (controller.signal.aborted) return;
+          if (location.href !== url || !X.isOwnCollection(document, url)) result = rejected;
+        }
+      } catch { result = rejected; }
+      if (!controller.signal.aborted) await send({op:"watched",token,...result});
+    } finally {
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pagehide", cancel);
+      controller.abort();
+    }
+  }
   async function importCollection() {
     if (collector) return { ok:false, error:"Une collecte est déjà en cours." };
     const controller = new AbortController();
@@ -74,9 +102,10 @@
       const own = X.ownCollectionURL(document, url);
       if (own && own !== lastOwner) {
         const response = await send({ op:"own", url:own });
-        if (response?.ok) lastOwner = own;
+        if (!response?.ok) return;
+        lastOwner = own;
       }
-      if (!auto || url !== location.href) return;
+      if (!auto || !own || url !== location.href || X.ownCollectionURL(document,url)!==own) return;
       let items = [];
       if (X.isOwnCollection(document, url)) {
         items = X.collection(document, url).filter(item => !visited.has(item.url));
@@ -90,7 +119,7 @@
         if (!items.length && current !== null) saved = current;
       }
       if (!items.length) return;
-      const result = await send({ op:"queue", manual:false, items });
+      const result = await send({ op:"queue", manual:false, owner:own, items });
       if (result?.ok && previous === location.href) {
         items.forEach(item => visited.add(item.url));
         gesture = 0;
@@ -123,20 +152,28 @@
   }
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
+    if (msg?.op === "cancelWatch" && msg.token) {
+      if (starting) cancelledToken = msg.token;
+      if (watch?.token === msg.token) watch.abort();
+      reply(true);
+      return;
+    }
     if (msg?.op === "read" && msg.token && msg.card) {
-      readOne(msg);
+      if (!watch && !starting) readOne(msg);
       reply(true);
       return;
     }
     if (msg?.op === "stop") {
-      if (collector?.run === msg.run) collector.abort();
-      if (reader?.token === msg.token) reader.abort();
+      if (collector && collector.run === msg.run) collector.abort();
+      if (reader && reader.token === msg.token) reader.abort();
       reply(true);
       return;
     }
     if (msg?.op === "settings") {
       reply(true);
-      configure(msg.auto);
+      if (starting) requestedAuto = msg.auto;
+      else if (!watch) configure(msg.auto);
+      else if (!msg.auto) watch.abort();
       return;
     }
     if (msg?.op === "inspect") {
@@ -147,6 +184,10 @@
       return;
     }
     if (msg?.op === "manual") {
+      if (starting || (watch && !watch.signal.aborted)) {
+        reply({ok:false,error:"Lecture de la page en cours. Réessaie dans un instant."});
+        return;
+      }
       if (X.isCollection(location.href)) {
         importCollection().then(reply,()=>reply({ok:false,error:"Relance l’import de cette collection."}));
         return true;
@@ -157,8 +198,19 @@
       return true;
     }
   });
-  send({ op:"status", readerReady:true }).then(state => {
-    configure(state?.auto);
+  function start(state) {
+    starting = false;
+    if (state?.watch) {
+      // This tab never starts the ordinary collection observer, even on a
+      // settings broadcast or if cancellation arrived before the status reply.
+      if (state.auto === true && requestedAuto !== false && state.watch.token && state.watch.token !== cancelledToken)
+        void watchCollection(state.watch).catch(()=>{});
+      else { watch = new AbortController(); watch.abort(); }
+      return;
+    }
+    X.observeProfile(document, window);
+    configure(requestedAuto ?? state?.auto);
     if (state?.read) readOne(state.read);
-  }, () => {});
+  }
+  send({ op:"status", readerReady:true }).then(start, () => start(null));
 })();
