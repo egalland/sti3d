@@ -1,6 +1,10 @@
 # STI3D
 
-STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v47** démarre avec un catalogue vide. L’extension MakerWorld **1.5.3**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v49** démarre avec un catalogue vide. L’extension MakerWorld **1.5.3**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+## Comparer les fournitures en v49
+
+Dans **Fournitures → Stock virtuel**, le prix unitaire le plus bas reste visible hors port. La mention **à vérifier** signale un tarif qui n’a pas pu être confirmé aujourd’hui, à la date de Paris. Si une autre offre a été confirmée, la fiche donne le lien du meilleur tarif du jour et le montant du lot. Les ruptures sont écartées. Le choix du plan et les stocks restent inchangés.
 
 ## Actualisation de la collection MakerWorld en v47
 

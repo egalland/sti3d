@@ -19,20 +19,22 @@ export function costLabel(key,rate){
   return [precise(rate*factor),base[1]]
 }
 export const shop=o=>o.storeName||supplier(o.url)
-export function compareOffers(catalog,line){
+export const confirmedOn=(o,day)=>!!day&&o?.market?.status==='ok'&&!o.market.out&&o.market.checked===day&&o.market.day===day
+export function compareOffers(catalog,line,day=catalog.monitor?.today){
   const k=line.key
   const rows=line.offers.map(o=>({...o,rate:o.price/o.count,lot:packLabel(k,o.count),
     storeName:catalog.baskets?.stores[o.store]?.name,imported:!!catalog.baskets?.stores[o.store]?.import}))
     .sort((a,b)=>Number(!!a.market?.out)-Number(!!b.market?.out)||a.rate-b.rate||a.price-b.price)
   const available=rows.filter(o=>!o.market?.out)
   const best=available[0]
+  const confirmed=available.find(o=>confirmedOn(o,day))
   const tiers=k==='sealed'&&best?catalog.easter.tiers.filter(t=>!t.market?.out&&t.min>1&&t.price<best.rate)
     .map(t=>({min:t.min,rate:t.price,lot:packLabel(k,t.min),price:t.price*t.min,shop:shop(best),real:true,market:t.market})):[]
   const volume=available.filter(o=>available.some(q=>o.count>q.count&&o.rate<q.rate))
     .map(o=>({...o,real:available.some(q=>o.url===q.url&&o.count>q.count&&o.rate<q.rate),shop:shop(o)}))
   const discounts=[...tiers,...volume].sort((a,b)=>Number(b.real)-Number(a.real)||a.rate-b.rate||a.price-b.price)
   const selected=offerFor(available.filter(o=>o.price===line.price),line)
-  return {rows,best,discounts,selected}
+  return {rows,best,confirmed,discounts,selected}
 }
 export function supplyPage(search){
   const p=new URLSearchParams(search)

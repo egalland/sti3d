@@ -60,6 +60,9 @@ body:has(.iv-dialog[open]){overflow:hidden}
 .iv-detail{gap:16px}
 .iv-detail>.iv-picture{width:107px;height:107px;border:1px solid var(--line)}
 .iv-detail>div{display:grid;gap:5px}
+.iv-confirmed{display:grid;gap:5px;font-size:.94rem;line-height:1.45;overflow-wrap:anywhere;border-left:3px solid var(--accent-text);padding-left:12px}
+.iv-confirmed a{color:var(--accent-text);text-underline-offset:3px}
+.iv-confirmed svg{margin-left:5px}
 .iv-selected{padding-block:12px;border-block:1px solid var(--line);font-size:.93rem}
 .iv-ladder{border-radius:14px;padding:16px;background:var(--wash);font-size:.94rem}
 .iv-ladder>div{border-top:1px solid var(--line);padding:9px 0;margin-top:7px;gap:6px}

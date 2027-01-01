@@ -66,6 +66,26 @@ test('ignorer une rupture jusqu’à une nouvelle confirmation, même en cas d�
   const recovered=pricedCatalog(catalog,priceHistory(catalog,h,{date:tomorrow,items:[update('ok',1.8,'d')]},tomorrow),tomorrow)
   assert.equal(compareOffers(recovered,suppliesFor(recovered)).best.price,1.8)
 })
+test('distinguer le meilleur prix relevé du meilleur prix confirmé à la date de Paris',()=>{
+  const h=record(null,update('ok',14,'b'),update('review',undefined,'d'))
+  const c=pricedCatalog(catalog,h,next)
+  const x=supplies(c,{packing:{switch:{price:10,count:2,rate:5,stock:4}}},[]).lines[0]
+  const {rows,best,confirmed}=compareOffers(c,x)
+  assert.equal(rows.length,3)
+  assert.equal(best.rate,.4)
+  assert.equal(confirmed.rate,1)
+  assert.equal(confirmed.ref,'b'.repeat(16))
+  assert.equal(compareOffers(c,x,'2026-03-18').confirmed,undefined)
+  assert.equal(x.price,10)
+  assert.equal(x.stock,4)
+})
+test('une rupture ne peut pas être recommandée, même si le dernier prix est le plus bas',()=>{
+  const c=pricedCatalog(catalog,record(null,update('out',undefined,'d'),update('ok',14,'b')),next)
+  const x=supplies(c,{packing:{switch:{price:10,count:2,rate:5,stock:4}}},[]).lines[0]
+  const {best,confirmed}=compareOffers(c,x)
+  assert.equal(confirmed,best)
+  assert.equal(confirmed.ref,'b'.repeat(16))
+})
 test('les montants, références, date et données privées ne sont pas modifiables arbitrairement',()=>{
   for(const a of [update('ok',0),update('ok',1.333),update('ok',-2),update('ok',2,'f'),update('out',3),
     update('ok',1,'a','other'),{...update('ok',2),stock:3},update('fake'),update('ok','2')])assert.throws(()=>record(null,a))
