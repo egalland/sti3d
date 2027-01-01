@@ -3,8 +3,22 @@
 .sr .sr-gifts .sr-photo img{object-fit:cover}
 .sg{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,2.4vw,36px);padding:clamp(14px,2vw,28px);border:1px solid var(--line);border-radius:20px;background:var(--paper);align-items:center;margin-block:18px}
 .sg-stage,.sg-content{display:grid;gap:14px;min-width:0}
-.sg-stage{align-self:start}
+.sg-stage{align-self:start;container-type:inline-size}
 .sg-stage>.sr-chips{justify-content:center}
+.sr .sg-stage>.sr-chips.sg-four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sr .sg-stage>.sg-four button{justify-content:center;min-width:0;height:auto;white-space:normal;line-height:1.25;padding:9px 5px}
+@container (min-width:480px){
+  .sr .sg-stage>.sr-chips.sg-four{grid-template-columns:.75fr 1fr 1fr 1fr}
+}
+.sg-painted{display:grid;min-width:0;gap:12px}
+.sg-painted>img{display:block;width:100%;height:auto;border-radius:16px}
+.sg-painted small{display:block;line-height:1.45;color:var(--muted)}
+.sg-painted>p{margin:0;line-height:1.45}
+.sg-mixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:9px}
+.sg-mixes>div{display:flex;align-items:flex-start;gap:10px;padding:12px;background:var(--wash);border-radius:14px}
+.sg-mixes span{flex:none;width:24px;height:20px;transform:rotate(-18deg);border-radius:45% 66% 56% 44%;margin-top:3px}
+.sg-mixes small{margin-top:3px}
+.sr-files>.sg-guide{margin:12px 0}
 .sg-guide{display:grid;justify-items:start;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
 .sg-guide small,.sg-test small,.sg-recipe small{display:block;color:var(--muted);line-height:1.45}
 .sg-recipe{display:grid;gap:7px;min-width:0}
@@ -30,7 +44,7 @@
 }
 @media(max-width:560px){
   .sg{padding:12px;border-radius:16px}
-  .sg-stage>.sr-chips{display:grid;grid-template-columns:auto auto auto;gap:5px}
+  .sg-stage>.sr-chips:not(.sg-four){display:grid;grid-template-columns:auto auto auto;gap:5px}
   .sg-stage>.sr-chips button{font-size:.79rem;line-height:1.2;padding:8px 5px}
   .sg-content .sg-prices{padding:10px;gap:10px 6px}
   .sg-prices .sr-metric small{font-size:.82rem}

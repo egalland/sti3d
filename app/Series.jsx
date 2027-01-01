@@ -6,7 +6,7 @@ import {listingLink} from './etsy.js'
 import {parisDay,validDay} from './market.js'
 import {batch,basket,maxUnits,mixedBatch,pilotBatch,scenarios,stockResult,suggestion} from './seriesPlan.js'
 import {Egg,Palette,Gift} from 'lucide-react'
-import {paintOptions,parcelOptions,isEaster,freight,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
+import {paintOptions,paintSheets,parcelOptions,isEaster,freight,supplyNames as names,unitFor,supplyPreset} from './seriesKits.js'
 import {rateLabel,sizeLabel,offerFor,packLabel} from './seriesSupplies.js'
 import Field,{AttachmentDose} from './SeriesField.jsx'
 import Supplies from './Supplies.jsx'
@@ -469,6 +469,32 @@ function TrayView({tray,relief=false,figure=false}){
   </div>
 }
 
+function CardPrint({row}){
+  const n=row.chosen?.n||row.p.qty
+  const {sheets,extra}=paintSheets(n)
+  return <div className="sg-guide">
+    <DownloadFile file={row.p.paintCard.file}>Cartes à découper · PDF A4</DownloadFile>
+    <b aria-live="polite">{row.chosen?'Plan':'Plateau'} de {qty(n,'coffret')} · {qty(sheets,'feuille')} A4{extra>0?' · '+qty(extra,'carte')+' en plus':''}</b>
+    <small>Imprimer à 100 % en paysage. Chaque feuille donne quatre cartes de 13 × 9 cm. La carte est comprise dans « Protection par colis ».</small>
+  </div>
+}
+
+function PaintedGift({row}){
+  const {p}=row,card=p.paintCard
+  return <div className="sg-painted">
+    <img alt={p.name+' · exemple en couleur des objets à peindre'} src={asset(card.preview)}/>
+    <small>Simulation après peinture. Les objets s’impriment en une seule couleur.</small>
+    <div className="sg-mixes">
+      {card.mixes.map((mix,i)=><div key={i}>
+        <span aria-hidden="true" style={{backgroundColor:mix.color}}/>
+        <div><b>{mix.name}</b><small>{mix.recipe}</small></div>
+      </div>)}
+    </div>
+    <p>{card.tip}</p>
+    <CardPrint row={row}/>
+  </div>
+}
+
 function GiftView({row,plan,catalog,setKit}){
   const {p,one,lot}=row
   const [view,pick]=useState('packed')
@@ -481,13 +507,16 @@ function GiftView({row,plan,catalog,setKit}){
   const display=!filled&&guide?.sealed?guide.sealed:(compact?p.compact:p.packed)
   const ribbonOffer=p.sampleRibbon&&catalog.offers.ribbon.find(o=>o.ref===p.sampleRibbon)
   const spare=p.spareRibbon&&catalog.offers.ribbon.find(o=>o.ref===p.spareRibbon&&o.market?.status==='ok'&&!o.market.out)
-  const sets=[['packed','Coffret'],['models','Objets debout'],['rotate','Tourner en 3D']]
+  const sets=[['packed','Coffret'],['models','Objets debout']]
+  if(p.paintCard)sets.push(['paint/example','Exemple peint'])
+  sets.push(['rotate','Tourner en 3D'])
   const wrapping=one.supply.filter(t=>['filler','ribbon','gift','compact','outer'].includes(t.key)).reduce((acc,t)=>acc+t.cost,plan.kit.protection)
   return <section className="sg" aria-label="Présentation du coffret">
     <div className="sg-stage">
-      <div className="sr-chips">{sets.map(([id,label])=><button type="button" key={id}
+      <div className={'sr-chips'+(p.paintCard?' sg-four':'')} role="group" aria-label="Vues du coffret">{sets.map(([id,label])=><button type="button" key={id}
         aria-pressed={id===view||id==='rotate'&&!!form} onClick={()=>pick(id)}>{label}</button>)}</div>
-      {view==='rotate'||form?<TrayView figure key={view} tray={single||p.one}/>:
+      {view==='paint/example'&&p.paintCard?<PaintedGift row={row}/>:
+        view==='rotate'||form?<TrayView figure key={view} tray={single||p.one}/>:
         <img key={view} alt={p.name+(view==='models'?' · objets debout avant peinture':
           guide?.sealed?(filled?' · les six godets dans le coffret':' · la palette emballée à côté du coffret'):' · simulation avec fenêtre, ruban et calage')}
           src={asset(view==='packed'?display:p.img)}/>}
@@ -565,6 +594,7 @@ function Downloads({row,catalog}){
     {p.kit&&<Disclosure title="Formes individuelles" extra="STL">
       <div className="sr-links">{(p.forms||catalog.easter.forms.slice(0,p.pc)).map(x=><DownloadFile key={x.key} file={x.file}>{x.name} · STL</DownloadFile>)}</div>
     </Disclosure>}
+    {p.kit==='gift'&&p.paintCard&&<CardPrint row={row}/>}
     {p.kit&&p.cardSheet&&<div className="sr-charge"><Palette size={20}/><div>
       <DownloadFile file={p.cardSheet}>Cartes à colorier · PDF A4</DownloadFile>
       <small>Quatre cartes de 136 × 90 mm par feuille, à glisser dans le kit pour essayer les couleurs sur papier. Prévoir la notice et l’étiquetage séparément.</small>

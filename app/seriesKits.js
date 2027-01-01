@@ -7,6 +7,12 @@ export const giftParts=['gift','compact','ribbon','outer']
 export const optionalParts=[...attachments,...Object.keys(tools),...giftParts]
 export const isEaster=p=>!!p.kit&&p.occasion!=='valentine'
 export const isTool=key=>Object.hasOwn(tools,key)
+// Une page par modèle de coffret. La carte est déjà comprise dans la provision de protection.
+export function paintSheets(n){
+  if(!Number.isSafeInteger(n)||n<0)throw RangeError('Nombre de coffrets invalide.')
+  const sheets=Math.ceil(n/4)
+  return {sheets,extra:sheets*4-n}
+}
 export const supplyNames={switch:'Switchs',ring:'Anneaux',sealed:'Palettes prêtes',paint:'Peinture par teinte',
   pots:'Godets vides',brush:'Pinceaux',card:'Kraft A4',filler:'Frisure de papier',box:'Boîtes postales',
   glue:'Colle instantanée',pads:'Pastilles adhésives',tape:'Ruban double face',opener:'Pince à anneaux brisés',

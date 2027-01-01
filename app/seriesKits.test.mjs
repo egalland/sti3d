@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {kitParts,kitDefaults,kitNeed,paintDose,paintOptions,requirement,parcelOptions,supplyPreset} from './seriesKits.js'
+import {kitParts,kitDefaults,kitNeed,paintDose,paintOptions,paintSheets,requirement,parcelOptions,supplyPreset} from './seriesKits.js'
 import {scenarios,batch,mixedBatch,basket,pilotBatch,stockResult,suggestion} from './seriesPlan.js'
 import {forecast} from './seriesDemand.js'
 import {catalogAssets,uploadAsset,validatePrefs} from './seriesCatalog.js'
@@ -137,6 +137,12 @@ test('Les limites des paramètres et le catalogue sont contrôlés côté serveu
   await assert.rejects(()=>uploadAsset({},{name:file(45,'pdf'),content:btoa('<html>')}))
 })
 
+test('les cartes à peindre sont groupées par quatre pour chaque coffret',()=>{
+  for(const [n,sheets,extra] of [[0,0,0],[1,1,3],[3,1,1],[4,1,0],[5,2,3],[8,2,0],[10,3,2],[999,250,1]]){
+    assert.deepEqual(paintSheets(n),{sheets,extra})
+  }
+  for(const bad of [null,NaN,-1,'3',2.2])assert.throws(()=>paintSheets(bad))
+})
 test('un coffret en volume utilise le calendrier de sa fête et une seule caisse extérieure',()=>{
   const mini={...make('gift','coffret',7),pc:2,occasion:'valentine',parcel:490,
     forms:['chat','bol'].map((key,i)=>({key,name:'Objet',file:file(70+i,'stl'),mm:[33,32,41]})),
@@ -170,6 +176,20 @@ test('un coffret en volume utilise le calendrier de sa fête et une seule caisse
   const giftTrial={...plate(98,20),products:[mini.key,other.key]}
   const both={...c,products:[...catalog.products,a4,other],giftTrial}
   const assets=catalogAssets(both)
+  const mix={name:'Menthe',recipe:'Du blanc et du vert.',color:'#9FCA92'}
+  const card={preview:file(109,'webp'),file:file(110,'pdf'),tip:'Tester sur une petite zone.',mixes:[mix,{...mix,name:'Jade'}]}
+  const withCard=paintCard=>({...c,products:[...catalog.products,{...mini,paintCard}]})
+  const printable=catalogAssets(withCard(card))
+  assert.equal(printable.size,catalogAssets(c).size+2)
+  assert.equal(printable.get(card.file),'coffret-cartes-peinture-a4.pdf')
+  assert.equal(printable.get(card.preview),'coffret-peint.webp')
+  assert.deepEqual(kitNeed(kitDefaults,mini),kitNeed(kitDefaults,{...mini,paintCard:card}))
+  for(const change of [{file:file(111,'webp')},{file:'../kit.pdf'},{preview:'https://example.org/a.webp'},
+    {tip:''},{mixes:[mix]},{mixes:[mix,mix,mix]},{mixes:[mix,{...mix,color:'red'}]},{mixes:[mix,{...mix,recipe:''}]}]){
+    assert.throws(()=>catalogAssets(withCard({...card,...change})))
+  }
+  assert.throws(()=>catalogAssets(withCard(null)))
+  assert.throws(()=>catalogAssets({...c,products:c.products.map(p=>p.kit==='gift'?p:{...p,paintCard:card})}))
   assert.equal(assets.get(compact.file),'coffret-calage-rectangle-a4.pdf')
   assert.equal(assets.get(compact.sealed),'coffret-rectangle-palette.webp')
   for(const invalid of [{sealed:file(11,'stl')},{packedNote:''},{fillNote:'x'.repeat(221)}]){

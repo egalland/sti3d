@@ -97,6 +97,7 @@ export function catalogAssets(catalog){
     }
     check(list(p.refs,25,0)&&new Set(p.refs.map(r=>r.id)).size===p.refs.length)
     for(const r of p.refs)check(typeof r.id==='string'&&/^[1-9]\d{0,19}$/.test(r.id)&&text(r.label)&&typeof r.indirect==='boolean')
+    if(p.paintCard!==undefined)check(p.kit==='gift')
     if(p.kit!=null){
       check(season&&['duo','basket','gift'].includes(p.kit)&&p.seasonal&&integer(p.parcel,season.post.at(-1).max,1))
       check(!p.switch&&!p.ring)
@@ -121,6 +122,14 @@ export function catalogAssets(catalog){
               record(guide.sealed,p.key+'-'+shape+'-palette','webp')
             }
           }
+        }
+        if(p.paintCard!==undefined){
+          const card=p.paintCard
+          check(object(card)&&text(card.tip,140)&&list(card.mixes,2,2))
+          for(const mix of card.mixes)check(object(mix)&&text(mix.name,36)&&text(mix.recipe,85)&&
+            typeof mix.color==='string'&&/^#[0-9A-F]{6}$/.test(mix.color))
+          record(card.preview,p.key+'-peint','webp')
+          record(card.file,p.key+'-cartes-peinture-a4','pdf')
         }
         record(p.packed,p.key+'-coffret','webp')
         if(catalog.offers.compact)record(p.compact,p.key+'-rectangle','webp')
