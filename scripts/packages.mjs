@@ -27,6 +27,8 @@ const desktop = [
   'Activer.cmd', 'Désactiver.cmd', 'windows/Paquet.cs', 'windows/Assistant.cs',
   'windows/Publication.cs', 'pc/relais.py', 'pc/Etat.cmd', 'pc/Pause.cmd', 'pc/Relancer.cmd',
   'pc/service.py', 'pc/preparation.py', 'pc/studio.py',
+  // Le résolveur est copié par build-profile.cmd. Le collecteur passif n'en dépend pas.
+  'bridge/filament_presets.py', 'pc/profile_sync.py', 'pc/StudioProfile.cs', 'pc/build-profile.cmd',
   'pc/x2d_media.py', 'pc/studio_previews.py', 'pc/print_media.py',
   'pc/gallery_sync.py', 'pc/gallery_sources.py', 'pc/gallery_convert.py', 'pc/gallery_mesh.py',
   'pc/gallery_paths.py', 'pc/requirements-gallery.txt',

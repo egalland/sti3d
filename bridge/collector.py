@@ -1,6 +1,7 @@
 """Agent utilisateur Strate 3D. Aucune commande à la machine, aucun compte cloud."""
 import json
 import hashlib
+import hmac
 import secrets
 import os
 import re
@@ -25,6 +26,9 @@ HOST, PORT = '127.0.0.1', 49273
 SCHEMA = 'strate.queue.v1'
 LIMIT = 32
 INVENTORY_TTL = 300  # secondes, sur l'horloge monotone du processus
+WRITE_TTL = 30
+AMS_MASKS = ('ams_exist_bits', 'tray_exist_bits', 'tray_read_done_bits',
+             'tray_reading_bits', 'tray_hall_out_bits', 'tray_is_bbl_bits')
 
 
 def now():
@@ -53,22 +57,69 @@ def _spool(slot, raw, at):
     return item
 
 
+def _mask(value):
+    if type(value) is int and 0 <= value < 2**64:
+        return value
+    if isinstance(value, str) and re.fullmatch(r'[0-9a-fA-F]{1,16}', value):
+        return int(value, 16)
+    return None
+
+
+def _tag_ref(key, raw):
+    # Privilégier l'UUID de bobine, sinon l'UID de la puce. Ne conserver ni l'un ni l'autre.
+    for field, size in (('tray_uuid', 32), ('tag_uid', 16)):
+        value = raw.get(field)
+        if (isinstance(value, str) and len(value) == size and re.fullmatch(r'[0-9a-fA-F]+', value)
+                and value.lower() not in ('0' * size, 'f' * size)):
+            data = (field + ':' + value.lower()).encode('ascii')
+            return hmac.digest(key, data, 'sha256')[:16].hex()
+    return None
+
+
+def _live_fields(key, raw, item, editable, slot=None):
+    profile = raw.get('tray_info_idx')
+    if not isinstance(profile, str) or not re.fullmatch(r'G[A-Z0-9]{4}|P[0-9a-fA-F]{7}', profile):
+        profile = None
+    # Un profil déclaré Bambu ne prouve pas qu'une puce est présente. Inversement,
+    # l'absence de ces champs dans un delta ne vaut jamais deux identifiants nuls.
+    writable = (editable and profile is not None and item['color'] is not None
+                and raw.get('tray_type') == item['material']
+                and raw.get('tag_uid') == '0' * 16 and raw.get('tray_uuid') == '0' * 32)
+    return dict(slot=slot or item['slot'], profileId=profile,
+                tagRef=_tag_ref(key, raw), writable=writable)
+
+
 class RecentInventory:
     """Relevés en mémoire par source. Un delta ne confirme jamais l'autre source."""
 
-    def __init__(self):
+    def __init__(self, tag_key):
+        self.tag_key = tag_key
         self.parts = {}
+        self.uncertain = set()
+        self.ams_ready = False
 
     def observe(self, delta, at):
         tick = time.monotonic()
         ams = delta.get('ams')
         units = ams.get('ams') if isinstance(ams, dict) else None
+        # Une transition des capteurs sans nouveau descriptif invalide le direct.
+        if 'ams' in delta and (not isinstance(ams, dict) or any(k in ams for k in AMS_MASKS)
+                               or ('ams' in ams and not isinstance(units, (list, dict)))):
+            self.uncertain.add('ams')
         if isinstance(units, (list, dict)):
             rows, seen = [], set()
             complete = isinstance(units, list) and 0 < len(units) <= 16
+            occupied = _mask(ams.get('tray_exist_bits'))
+            done = _mask(ams.get('tray_read_done_bits'))
+            stable = (isinstance(units, list) and len(units) == 1 and isinstance(units[0], dict)
+                      and _index(units[0].get('id')) == 0 and _mask(ams.get('ams_exist_bits')) == 1
+                      and _mask(ams.get('tray_reading_bits')) == 0 and _mask(ams.get('tray_hall_out_bits')) == 0
+                      and occupied is not None and occupied <= 15 and done is not None and done <= 15)
             reported = units == []
             for unit in (units if isinstance(units, list) else [units])[:16]:
                 if not isinstance(unit, dict) or not isinstance(unit.get('tray'), (list, dict)):
+                    if not isinstance(unit, dict) or 'tray' in unit:
+                        self.uncertain.add('ams')
                     complete = False
                     continue
                 reported = True
@@ -84,39 +135,70 @@ class RecentInventory:
                     seen.add((uid, tid))
                     item = _spool(f'AMS {uid + 1} · {tid + 1}', raw, at)
                     if item:
+                        editable = stable and uid == 0 and bool(occupied & done & (1 << tid))
+                        item['_live'] = _live_fields(self.tag_key, raw, item, editable)
                         rows.append(item)
                     if not item or not item['color']:
                         complete = False
             if reported:
+                self.ams_ready = stable and complete
+                self.uncertain.discard('ams')
                 # Une liste partielle remplace l'ancienne, sans attribuer une couleur
                 # antérieure à une nouvelle bobine ou déduire une sortie du stock.
                 self.parts['ams'] = (tick, at, complete, rows)
 
         direct = delta.get('vir_slot')
+        virtual = isinstance(direct, (dict, list)) and bool(direct)
         if not direct and delta.get('vt_tray') is not None:
             direct = delta['vt_tray']
+        if 'vir_slot' in delta or 'vt_tray' in delta:
+            self.uncertain.add('external')
         if isinstance(direct, (dict, list)):
             trays = direct if isinstance(direct, list) else [direct]
             rows = []
             complete = 0 < len(trays) <= 2
+            ids = [_index(t.get('id')) if isinstance(t, dict) else None for t in trays[:2]]
+            dual = virtual and len(trays) == 2 and set(ids) == {254, 255}
             for i, raw in enumerate(trays[:2]):
                 label = 'Externe' if len(trays) == 1 else f'Externe {i + 1}'
                 item = _spool(label, raw, at) if isinstance(raw, dict) else None
                 if item:
+                    # Les deltas peuvent inverser les deux entrées ou n'en fournir qu'une.
+                    # Le nom historique reste inchangé pour le journal des impressions.
+                    live_slot = None
+                    if virtual and ids[i] in (254, 255) and (dual or len(trays) == 1):
+                        live_slot = f'Externe {ids[i] - 253}'
+                    item['_live'] = _live_fields(self.tag_key, raw, item, dual and ids[i] == 255, live_slot)
                     rows.append(item)
                 if not item or not item['color']:
                     complete = False
+            if dual or len(trays) == 1:
+                self.uncertain.discard('external')
             self.parts['external'] = (tick, at, complete, rows)
 
-    def snapshot(self):
+    def snapshot(self, *, live=False, idle=False):
         tick = time.monotonic()
         parts = [self.parts[k] for k in ('ams', 'external')
-                 if k in self.parts and tick - self.parts[k][0] <= INVENTORY_TTL]
-        rows = [dict(item) for _, _, _, items in parts for item in items]
+                 if k in self.parts and tick - self.parts[k][0] <= INVENTORY_TTL
+                 and not (live and k in self.uncertain)]
+        rows = []
+        for _, _, _, items in parts:
+            for item in items:
+                row = item.copy()
+                fields = row.pop('_live')
+                if live:
+                    row.update(fields)
+                rows.append(row)
         if not rows:
             return None
         partial = (len(parts) < 2 or not all(p[2] for p in parts)
                    or parts[0][0] != parts[1][0] or len(rows) > 64)
+        if live:
+            rows.sort(key=lambda row: row['slot'])
+            partial = partial or not {'Externe 1', 'Externe 2'}.issubset(row['slot'] for row in rows)
+            if partial or not idle or not self.ams_ready or tick - parts[0][0] > WRITE_TTL:
+                for row in rows:
+                    row['writable'] = False
         return dict(at=max(row['at'] for row in rows), partial=partial, trays=rows[:64])
 
 
@@ -292,10 +374,16 @@ class Ledger:
         self.state = 'unpaired'
         self.last_poll = 0
         self.history = None
+        self._paired = None
         self.history_seen = 0
         self.history_opened = False
         self.view = LiveView()
-        self.inventory = RecentInventory()
+        # Seule la clé aléatoire du PC est persistée. Aucune table de puces.
+        with self.db:
+            self.db.execute('INSERT OR IGNORE INTO meta(k,value) VALUES (?,?)',
+                            ('tag_key', json.dumps(secrets.token_hex(32))))
+        self._tag_key = bytes.fromhex(self.get('tag_key'))
+        self.inventory = RecentInventory(self._tag_key)
         self.usage = None
 
     def get(self, k):
@@ -308,6 +396,7 @@ class Ledger:
     def bind_history(self, serial):
         # Éphémère, limité à la session locale, absent du flux direct et des exports.
         with self.lock:
+            self._paired = serial
             nonce = self.history['nonce'] if self.history else secrets.token_hex(16)
             self.history = None if not serial else dict(nonce=nonce, proof=hashlib.sha256(
                 (nonce + '|' + serial.upper()).encode()).hexdigest())
@@ -334,7 +423,7 @@ class Ledger:
             state, changes = tracking.advance(previous, delta, at, restart)
             if restart:
                 self.view = LiveView()
-                self.inventory = RecentInventory()
+                self.inventory = RecentInventory(self._tag_key)
                 self.usage = None
             self.view.update(delta, state)
             self.inventory.observe(delta, at)
@@ -388,10 +477,20 @@ class Ledger:
             if self.state != 'listening' or not self.view.data.get('at'):
                 return {}
             live = dict(self.view.data)
-            inventory = self.inventory.snapshot()
+            # Une seule indication reste dans direct.json, jamais de numéro de série.
+            live['studioMatched'] = False
+            if self._paired and os.environ.get('APPDATA'):
+                try:
+                    path = Path(os.environ['APPDATA']) / 'BambuStudio' / 'BambuStudio.conf'
+                    if path.stat().st_size <= 4 * 1024 * 1024:
+                        prefs, _ = json.JSONDecoder().raw_decode(path.read_text(encoding='utf-8-sig'))
+                        live['studioMatched'] = prefs.get('app', {}).get('user_last_selected_machine') == self._paired
+                except (OSError, ValueError, AttributeError, RecursionError):
+                    pass
+            idle = live['phase'] in ('IDLE', 'FINISH') and not live.get('error')
+            inventory = self.inventory.snapshot(live=True, idle=idle)
             if inventory:
-                live['trays'] = [{k:row.get(k) for k in ('slot','material','color','remainingPct','at')}
-                                 for row in inventory['trays']]
+                live['trays'] = inventory['trays']
                 live['partial'] = inventory['partial']
             return live
 

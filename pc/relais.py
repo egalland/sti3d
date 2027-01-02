@@ -17,6 +17,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import service
 import preparation
 import studio
+try:
+    import profile_sync
+except ImportError:
+    profile_sync = None
 
 SITE = 'https://strate.example.invalid'
 BASE = Path(os.environ["LOCALAPPDATA"]) / "Strate3D" / "Codex"
@@ -129,9 +133,16 @@ def collect_live():
             return 'waiting',None
         visible={k:info.get(k) for k in ('at','phase','name','plate','percent','remainingMin',
                   'layer','layers','nozzle','bed','chamber','error','partial') if type(info.get(k)) in (int,float,str,bool)}
-        visible['trays']=[{k:t.get(k) for k in ('at','slot','color','material','remainingPct')
-                           if type(t.get(k)) in (int,float,str)} for t in (info.get('trays') or [])[:24]
+        visible['trays']=[{k:t.get(k) for k in ('at','slot','color','material','remainingPct','profileId','tagRef','writable')
+                           if type(t.get(k)) in (int,float,str,bool)} for t in (info.get('trays') or [])[:24]
                           if isinstance(t,dict) and recent(t.get('at'),300)]
+        if profile_sync and (BASE/'StudioProfile.exe').is_file():
+            result=profile_sync.latest(BASE)
+            if result:
+                visible['profileResult']=result
+        else:
+            for tray in visible['trays']:
+                tray['writable']=False
         return state,visible
     except (OSError,ValueError,AttributeError,TypeError):
         return 'waiting' if state=='listening' else 'unknown',None
@@ -153,8 +164,17 @@ def heartbeat(exe,busy=False,claim=False,active=None):
         cache=studio.available(PLATES,protect)
     except Exception:
         cache=None
-    return post(dict(op='poll' if claim else 'status',installed=bool(exe),prepare=1,studio=cache,
-                     active=lease,busy=busy,telemetry=telemetry,live=live)).get('job')
+    profiles=bool(profile_sync and (BASE/'StudioProfile.exe').is_file() and claim and not busy)
+    reply=post(dict(op='poll' if claim else 'status',installed=bool(exe),prepare=1,studio=cache,
+                    active=lease,busy=busy,telemetry=telemetry,live=live,profileSync=int(profiles)))
+    if profiles and reply.get('profile') and not reply.get('job'):
+        def authorize(job):
+            if STOP.exists():
+                return False
+            latest=post(dict(op='profileCheck',id=job['id'])).get('profile')
+            return latest==job and not STOP.exists()
+        profile_sync.execute(reply['profile'], BASE, authorize=authorize)
+    return reply.get('job')
 
 def prompt_for(job):
     payload=job['payload']

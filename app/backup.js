@@ -1,5 +1,6 @@
 import { checkEntry } from "./journal.js";
 import { checkBook } from "./pieceBook.js";
+import { validTagRef } from "./live-x2d.js";
 
 // .strate v1 = magic[8] + version:u32le + JSON length:u32le + SHA256(JSON)[32]
 // followed by UTF-8 JSON and the original, uncompressed files. Offsets start
@@ -158,7 +159,21 @@ function inspectDatabase(db) {
       Date.parse(j.lastSeen) >= Date.parse(j.firstSeen) && Number.isFinite(j.observedMin) && j.observedMin >= 0,
       "Relevé d’impression incorrect.");
   }
+  const tags=new Set();
   for (const s of db.spools) {
+    if(s.tagRef!=null){
+      check(validTagRef(s.tagRef)&&!tags.has(s.tagRef),"Référence de bobine invalide ou dupliquée.");
+      tags.add(s.tagRef);
+    }
+    if(s.profileRequest!=null){
+      const r=s.profileRequest;
+      check(plain(r)&&typeof r.id==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.id)&&
+        text(r.source)&&/^(A[1-4]|Externe( [12])?)$/.test(r.source)&&
+        text(r.at)&&Number.isFinite(Date.parse(r.at))&&typeof r.beforeProfileId==="string"&&
+        /^(G[A-Z0-9]{4}|P[a-fA-F0-9]{7}|)$/.test(r.beforeProfileId)&&
+        [r.before,r.after].every(p=>text(p)&&p.length<=100&&/ #[A-F0-9]{6}$/.test(p))&&r.before!==r.after,
+        "Demande de profil invalide.");
+    }
     if (s.incoming != null) check(typeof s.incoming==="boolean","Statut de réception invalide.");
     if (s.incoming) check(s.unweighed===true && s.remaining===null && !s.slot && s.total>0,
       "Une commande en attente ne peut pas être montée ou consommée.");
@@ -248,6 +263,8 @@ export async function importBackup(file, { write, progress = () => {} }) {
   check(data?.format === "strate-3d" && data.version === 1 && Array.isArray(data.files), invalid);
   const db = data.db;
   const refs = inspectDatabase(db);
+  // Restaurer le stock ne rejoue jamais une ancienne demande d'écriture.
+  for(const s of db.spools)if(s.profileRequest)s.profileRequest=null;
   check(data.files.length === refs.size, invalid);
   const records = [];
   let pos = start;

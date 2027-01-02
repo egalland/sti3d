@@ -171,7 +171,8 @@ export function Stock({ db, save, notify, inventory, feed, dark }) {
 
   function archive(spool) {
     commit(() => ({
-      ...db, spools: db.spools.map(s => s.id !== spool.id ? s : { ...s, archived: !s.archived, slot:"", observedAt:null })
+      ...db, spools: db.spools.map(s => s.id !== spool.id ? s : { ...s, archived: !s.archived, slot:"", observedAt:null,
+        profileRequest:null,pendingSignal:false,amsLink:null })
     }), () => setEditor(null), spool.archived ? "Bobine restaurée" : "Bobine archivée");
   }
   const renderSpool=s=><article key={s.id} className="st-panel st-card">

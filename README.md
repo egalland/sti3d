@@ -1,6 +1,8 @@
 # STI3D
 
-STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v49** démarre avec un catalogue vide. L’extension MakerWorld **1.5.3**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+STI3D réunit les modèles, la file de fabrication, les filaments et le journal d’une imprimante 3D. Cette édition du site **v50** démarre avec un catalogue vide. L’extension MakerWorld **1.5.3**, l’agent X2D, le relais Codex et l’assistant de mise à jour Windows sont fournis en code source.
+
+La v50 ajoute l’[identification des bobines par puce RFID et l’envoi facultatif des profils à Bambu Studio](#changer-une-bobine-dans-filaments).
 
 ## Comparer les fournitures en v49
 
@@ -32,13 +34,22 @@ Dans le profil Brave associé, recharger l’extension et ouvrir **Journal → S
 
 ## Changer une bobine dans Filaments
 
-En haut de **Filaments**, ouvrir **EXT** ou un emplacement de l’AMS et choisir une bobine en réserve. Le changement s’enregistre immédiatement. L’ancienne bobine retourne en réserve. Les deux mouvements sont datés et conservent les poids. Cette commande fonctionne aussi sans relevé de la machine. Un choix manuel différent du signal reste en place jusqu’à ce que le profil de la machine corresponde.
+Dans **Filaments → Changer de bobine**, ouvrir le support et choisir la bobine installée. L’ancienne retourne en réserve. Les deux mouvements sont datés, sans changement de poids. Le stock reste utilisable hors ligne. **À vérifier** signale un écart entre le relevé de la X2D et le stock, ou un emplacement sans fiche. Ouvrir le support pour comparer les profils. STI3D conserve le choix manuel jusqu’à concordance.
 
-Pour suivre la bobine externe, ouvrir **EXT** et sélectionner le **profil Bambu** dont la pastille et le code couleur correspondent au porte-bobine utilisé. Activer ensuite **Auto EXT**. Sur les machines qui transmettent deux profils externes, un ancien profil peut rester affiché. Seule l’entrée choisie est suivie. Un changement d’entrée désactive Auto EXT jusqu’à sa réactivation. Le réglage automatique de l’AMS reste indépendant.
+### De la X2D vers le stock
 
-Le relais du PC peut mettre le stock à jour même si le navigateur est fermé. Après deux relevés récents distincts et concordants, STI3D associe la seule bobine en réserve dont la matière est compatible et la couleur identique. Un doublon, une nuance proche ou un conflit avec l’AMS demande un choix manuel. Deux bobines de même profil sont indiscernables pour la machine.
+- Pour les emplacements de l’AMS, activer **Synchronisation AMS**. Pour le support externe, ouvrir **EXT**, sélectionner le bon **Profil Bambu** puis activer **Auto EXT**. Les deux automatismes sont indépendants. Changer de profil externe coupe Auto EXT et annule une éventuelle demande d’envoi pour l’ancien support.
+- Le PC relié peut actualiser le stock même si le navigateur est fermé. Le collecteur réseau consulte les rapports de la X2D en lecture seule. Après deux relevés récents, distincts et concordants, une puce RFID déjà associée permet de retrouver la bobine, y compris parmi plusieurs de même couleur. Le PC calcule un pseudonyme par HMAC avec une clé locale. Le numéro brut de la puce reste sur le PC.
+- Pour une puce inconnue, l’association automatique exige une seule fiche Bambu disponible sans puce associée, de gamme et de couleur exactes. Les gammes reconnues sont PLA Basic, PLA Matte, PETG Basic et PETG HF. En cas de doute, choisir la fiche dans **Synchronisation AMS**, puis le bouton **Associer** du support. Sans puce, la matière et la couleur doivent permettre un choix unique. Pour EXT, la couleur doit être identique.
 
-Le relais lit le profil réglé dans Bambu. Un changement de stock dans STI3D ne commande ni l’imprimante ni le chargement du filament. Les règles de décompte des impressions restent inchangées.
+### Du stock vers Bambu Studio
+
+1. Installer le [module de profils du relais Windows](pc/README.md#profils-de-filament-dans-bambu-studio). Ouvrir une seule fenêtre de Bambu Studio en français sur **Imprimante → État**, avec la bonne X2D et la buse de **0,4 mm**. La fenêtre peut rester en arrière-plan, sans être réduite. La X2D doit être au repos ou avoir terminé son impression.
+2. Vérifier qu’un profil système ou personnel unique correspond exactement à la marque et à la matière dans Studio. Le relais utilise Windows UI Automation pour modifier uniquement le profil déclaré et la couleur. Il prend en charge les emplacements **A1 à A4** modifiables sans puce et **Externe 2**, le support droit visible dans Studio, identifié par le numéro 255.
+3. Activer **Envoi vers Bambu Studio** dans **Changer de bobine**. L’option est désactivée par défaut. Son activation seule n’envoie rien. Un changement rapide crée une demande uniquement si le relevé récent indique un profil différent et modifiable. Pour un écart déjà présent, ouvrir le support et utiliser le bouton d’envoi du support, par exemple **Envoyer EXT à Bambu Studio**.
+4. Attendre la confirmation de la X2D. **Profil transmis** indique que le relais a transmis le profil à Studio. **Profil concordant** confirme l’accord avec le relevé. En cas de refus, vérifier le support, le profil local et la fenêtre avant de relancer. Le relais traite chaque demande au plus une fois. Elle expire après 90 secondes. Le relais revérifie le relevé et le choix enregistré juste avant la confirmation.
+
+Désactiver l’option annule les demandes en attente. L’envoi ne charge aucun filament, ne lance aucune impression et ne change ni les paramètres réseau ni la connexion au cloud Bambu. Les règles de décompte du stock restent inchangées.
 
 ## Pièces, plateaux et tags
 

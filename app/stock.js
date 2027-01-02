@@ -55,9 +55,12 @@ export function storeSpool(db, form) {
   } else if (prev && price!==prev.price) {
     history.push(event("price",today(),0,"Prix d’achat renseigné",{price,total}));
   }
+  const sameFilament=prev&&prev.brand===brand&&prev.material===material&&prev.color?.toLowerCase()===form.color.toLowerCase();
   const spool = {
     ...prev, id: prev?.id ?? id(), date: form.date || "", color: form.color, slot, unweighed, incoming,
-    amsLink:prev?.slot===slot&&prev.color===form.color&&prev.material===material?prev.amsLink??null:null,
+    tagRef:sameFilament?prev.tagRef??null:null,
+    amsLink:sameFilament&&prev.slot===slot?prev.amsLink??null:null,
+    profileRequest:sameFilament&&prev.slot===slot&&remaining!==0?prev.profileRequest??null:null,
     pendingSignal:prev?.slot===slot&&!!prev?.pendingSignal,
     refill: !!form.refill,
     ...(slot && slot !== prev?.slot ? {assignedAt:now()} : {}),

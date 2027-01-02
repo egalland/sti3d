@@ -19,7 +19,7 @@ function Tray({db,item,tray,live,busy,commit}){
     <div className="am-from">
       <b>{item.slot}</b>
       <span>{old?<><i style={{background:old.color}}/>{describe(old)}</>:"Libre"}</span>
-      <ArrowRight size={14}/><span><i style={{background:tray.color}}/>{tray.material} · {tray.color}</span>
+      <ArrowRight size={14}/><span><i style={{background:tray.color}}/>{tray.material} · {tray.color}{tray.tagRef?" · RFID":""}</span>
     </div>
     <div className="am-pick">
       <select aria-label={"Bobine chargée en "+item.slot} value={selected?id:""} disabled={busy||!options.length} onChange={e=>pick(e.target.value)}>
@@ -28,6 +28,7 @@ function Tray({db,item,tray,live,busy,commit}){
       </select>
       <button className="btn primary" type="button" disabled={busy||!selected} onClick={change}>Associer à {item.slot}</button>
     </div>
+    {old?.pendingSignal&&!selected&&<small>Ton choix manuel est conservé. Pour vérifier l’envoi, ouvre {item.slot} dans « Changer de bobine ».</small>}
     {selected&&old&&<small>{describe(old)} retournera en réserve. Les poids resteront inchangés.</small>}
   </div>;
 }
@@ -38,7 +39,7 @@ export default function AmsSync({db,data,live,seen,busy,commit}){
   const reported=data.channels.filter(i=>signals.has(i.slot));
   const pending=reported.filter(i=>i.mismatch||!i.spool);
   const other=reported.filter(i=>!pending.includes(i));
-  const render=t=><Tray key={t.slot+profile(signals.get(t.slot))+(t.spool?.id||"")}
+  const render=t=><Tray key={t.slot+profile(signals.get(t.slot))+(signals.get(t.slot).tagRef||"")+(signals.get(t.slot).profileId||"")+(t.spool?.id||"")}
      {...{db,busy,commit,live}} item={t} tray={signals.get(t.slot)}/>;
   function toggle(){
     commit(()=>({...db,settings:{...db.settings,autoAms:!enabled}}),()=>{},
@@ -57,7 +58,7 @@ export default function AmsSync({db,data,live,seen,busy,commit}){
       {pending.map(render)}
     </>}
     {!!other.length&&<details><summary>Changement de bobine de même couleur<ChevronDown size={16}/></summary>
-      <p>La X2D indique la matière et la couleur. Deux bobines avec le même profil sont indiscernables. Choisis la remplaçante pour remettre l’ancienne en réserve.</p>
+      <p>Une puce RFID déjà associée permet de reconnaître une bobine de même couleur. Sans puce connue, précise laquelle tu as chargée.</p>
       {other.map(render)}
     </details>}
   </section>;

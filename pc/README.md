@@ -1,5 +1,27 @@
 # Relais Codex et suivi du PC
 
+## Profils de filament dans Bambu Studio
+
+La v50 sépare deux fonctions. Le [collecteur X2D](../bridge/Lire-moi.md) écoute les rapports locaux en lecture seule. Le relais Windows peut aussi modifier le profil déclaré et la couleur via **Windows UI Automation**, dans une fenêtre de Bambu Studio déjà ouverte. Cette seconde fonction est facultative et désactivée par défaut. Elle ne modifie aucun réglage réseau ou cloud, ne charge pas de filament et ne lance pas d’impression.
+
+### Installation du module
+
+1. Préparer l’instance privée et associer le PC selon la section [Première liaison](#première-liaison). Pour une mise à jour, attendre la fin d’une impression, arrêter le relais, puis mettre à jour le collecteur associé et le relais. Conserver la clé locale et la file de suivi.
+2. Sous Windows, depuis le dossier `pc` du dépôt, exécuter `.\build-profile.cmd`. Le script compile `StudioProfile.cs` en `StudioProfile.exe` et copie `..\bridge\filament_presets.py` dans le même dossier. Le code source et le dossier voisin `bridge` doivent être présents lors de cette étape.
+3. Installer ensemble `StudioProfile.exe`, `filament_presets.py` et `profile_sync.py` à côté du nouveau `relais.py` dans le dossier du relais configuré pour l’instance. Relancer le collecteur et le relais. Vérifier la réception des profils dans **Filaments** avant d’activer l’envoi.
+4. Dans la même session Windows, ouvrir une seule instance de Bambu Studio en français sur **Imprimante → État**. Sélectionner la bonne X2D avec buse de **0,4 mm**. Garder la fenêtre ouverte au premier plan ou en arrière-plan, sans la réduire.
+
+La fonction accepte les emplacements modifiables **A1 à A4** sans puce RFID et le support externe droit **Externe 2**, numéro **255**, visible dans Studio. Le relais recherche un seul profil système ou personnel installé, compatible avec la X2D et correspondant exactement à la marque et à la matière. Les matières recherchées sont PLA, PLA Basic, PLA Matte, PETG, PETG Basic et PETG HF. Un profil absent, ambigu ou incompatible bloque la modification. Aucune substitution par un profil voisin n’est effectuée.
+
+### Vérification et usage
+
+- **De la machine vers le stock.** Activer **Synchronisation AMS** ou choisir le support externe et activer **Auto EXT**. Deux relevés distincts et concordants sont nécessaires. Le collecteur calcule un pseudonyme HMAC à partir de la puce avec une clé locale. Le site privé ne reçoit aucun identifiant brut de puce. Une association connue distingue des bobines de même couleur. Pour une première association, vérifier la fiche proposée en cas d’ambiguïté.
+- **Du stock vers Studio.** Activer **Filaments → Changer de bobine → Envoi vers Bambu Studio**. Cette activation seule laisse les profils existants en place. Choisir ensuite une autre bobine dans ce volet ou utiliser le bouton d’envoi du support pour résoudre un écart existant. Un choix manuel reste prioritaire jusqu’à concordance. Désactiver l’option annule les demandes en attente.
+- **Avant confirmation.** La demande expire au bout de 90 secondes. Le relais exige un relevé complet de moins de 18 secondes, sans erreur, avec la X2D au repos ou l’impression terminée. Il vérifie la source et le profil initial, prépare la modification dans Studio, redemande l’autorisation à l’instance puis relit l’état local juste avant de confirmer. Une modification concurrente ou un profil qui a changé interrompt l’opération.
+- **Après l’envoi.** Attendre le nouveau relevé de la X2D. Le statut **Profil transmis** indique que le relais a transmis la demande à Studio. Seul le relevé peut confirmer la concordance. Si la demande est bloquée ou expirée, contrôler la fenêtre, la fiche et le profil dans Studio avant de réessayer.
+
+Pour éviter les doublons, le serveur réserve chaque demande une fois et le relais consigne son identifiant avant de lancer l’assistant. Le fichier local `profile_sync.sqlite3` contient les identifiants de demande, les dates et les états. Le relais efface les entrées de plus de 24 heures au traitement suivant. Garder ce fichier hors du dépôt. Une restauration de sauvegarde STI3D ne rejoue aucune demande.
+
 ## Galerie automatique à partir de la v36
 
 Dans le dossier du relais généré pour l’instance privée, installer ensemble les fichiers `gallery_*.py`, `relais.py`, `x2d_media.py` et `requirements-gallery.txt`. Conserver les réglages de l’instance et le collecteur associé. Avant de relancer, installer les dépendances dans un sous-dossier dédié avec `py -3.13 -I -m pip install --only-binary=:all: --target deps -r requirements-gallery.txt`. Le module démarre automatiquement si `deps` et `gallery_sync.py` sont présents. Pour suspendre uniquement ce module, arrêter le relais, retirer `gallery_sync.py` puis le relancer.

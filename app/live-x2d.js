@@ -20,6 +20,14 @@ export function normalizeSlot(value){
  if(ams)return (ams[1]==='1'?'A':'B')+ams[2]
  return value==='Externe'?'Ext':value
 }
+// Le PC pseudonymise la puce. Aucun identifiant matériel brut n'est repris.
+export const validTagRef=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x)&&!/^0+$/.test(x)
+export function trayTraits(t){
+ const profileId=typeof t.profileId==='string'&&/^(G[A-Z0-9]{4}|P[a-fA-F0-9]{7})$/.test(t.profileId)?t.profileId:null
+ const tagRef=validTagRef(t.tagRef)?t.tagRef:null
+ // Une puce, même mal renseignée, interdit toute écriture de profil.
+ return {profileId,tagRef,writable:t.writable===true&&t.tagRef==null}
+}
 export function liveFields(d,now){
  if(!d||!recent(d.at,now))return null
  const phase=Object.hasOwn(phases,d.phase)?d.phase:'UNKNOWN'
@@ -27,10 +35,13 @@ export function liveFields(d,now){
  const trays=[]
  for(const t of (Array.isArray(d.trays)?d.trays:[]).slice(0,24)){
   if(!recent(t?.at,now,300)||!/^((AMS \d{1,3} · [1-4])|(Externe( [12])?))$/.test(t.slot))continue
-  trays.push({slot:t.slot,material:safeText(t.material,50),at:t.at,
+  trays.push({slot:t.slot,material:safeText(t.material,50),at:t.at,...trayTraits(t),
     color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:null,remainingPct:metric(t.remainingPct)})
  }
- return {phase,at:d.at,name:running?safeText(d.name,150).split(/[\\/]/).pop().split(/[?#]/)[0]:'',
+ const result=d.profileResult
+ const profileResult=typeof result?.id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(result.id)&&
+  ['sent','studio','changed','preset','blocked','expired'].includes(result.state)?{id:result.id,state:result.state}:null
+ return {...(profileResult?{profileResult}:{}),phase,at:d.at,name:running?safeText(d.name,150).split(/[\\/]/).pop().split(/[?#]/)[0]:'',
   plate:running&&/^\d{1,4}$/.test(d.plate)?String(d.plate):'',
   percent:running?metric(d.percent):null,remainingMin:running?metric(d.remainingMin,525600,true):null,
   layer:running?metric(d.layer,1000000,true):null,layers:running?metric(d.layers,1000000,true):null,

@@ -45,3 +45,27 @@ test('Une incompatibilité récente est visible dans la file et le stock ne chan
  assert.equal(checkStock(plan,db,{trays:[{...row,at:'2000-02-01T10:00:00Z'}]}).warning,'')
  assert.equal(db.spools.length,0)
 })
+
+test('Profils X2D · seules les références de format connu et les permissions explicites passent',()=>{
+ const ref='a6'.repeat(16)
+ function tray(fields){
+   const live={at,trays:[{slot:'AMS 1 · 3',at,uid:'private',tray_uuid:'private',...fields}]}
+   const pc=relayInfo({...msg,live},now)
+   assert.ok(!JSON.stringify(pc).includes('private'))
+   return machine({...pc,seen:now},now).current.trays[0]
+ }
+ const named=tray({tagRef:ref,profileId:'GFA00',writable:true})
+ assert.equal(named.tagRef,ref)
+ assert.equal(named.profileId,'GFA00')
+ assert.equal(named.writable,false)
+ assert.equal(tray({profileId:'P1ab234f',writable:true}).profileId,'P1ab234f')
+ assert.equal(tray({writable:true}).writable,true)
+ for(const profileId of ['GFA0','gfa00','GFA000','P1ab234ff','P1ab234z',5,['GFA00']])
+   assert.equal(tray({profileId}).profileId,null)
+ for(const tagRef of [ref.toUpperCase(),ref+'1',ref.slice(1),'0'.repeat(32),['a'.repeat(32)]]){
+   const result=tray({tagRef,writable:true})
+   assert.equal(result.tagRef,null)
+   assert.equal(result.writable,false)
+ }
+ for(const writable of [1,'true',false,undefined])assert.equal(tray({writable}).writable,false)
+})
