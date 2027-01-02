@@ -13,6 +13,10 @@ La v50 sépare deux fonctions. Le [collecteur X2D](../bridge/Lire-moi.md) écout
 
 La fonction accepte les emplacements modifiables **A1 à A4** sans puce RFID et le support externe droit **Externe 2**, numéro **255**, visible dans Studio. Le relais recherche un seul profil système ou personnel installé, compatible avec la X2D et correspondant exactement à la marque et à la matière. Les matières recherchées sont PLA, PLA Basic, PLA Matte, PETG, PETG Basic et PETG HF. Un profil absent, ambigu ou incompatible bloque la modification. Aucune substitution par un profil voisin n’est effectuée.
 
+En cas de profil manquant, créer ou importer dans Studio un profil compatible avec la buse de 0,4 mm. Reprendre la marque et la matière de la fiche dans le nom du profil, puis attendre sa synchronisation. Les couleurs se règlent séparément. Après un échec, vérifier la bobine présente et relancer explicitement l’envoi depuis son emplacement.
+
+Le contrôle de couleur accepte le code RGBA seul entre parenthèses ou précédé du nom de la teinte. Il exige un code unique, exact et opaque, avant et après la sélection. Pour vérifier ce contrôle hors ligne sous Windows, compiler ensemble `StudioProfile.cs` et `TestStudioProfileColor.cs` avec les références de `build-profile.cmd`, l’option `/main:StudioProfileColorTest` et un nom d’exécutable de test distinct. Ce test n’ouvre aucune fenêtre de Studio.
+
 ### Vérification et usage
 
 - **De la machine vers le stock.** Activer **Synchronisation AMS** ou choisir le support externe et activer **Auto EXT**. Deux relevés distincts et concordants sont nécessaires. Le collecteur calcule un pseudonyme HMAC à partir de la puce avec une clé locale. Le site privé ne reçoit aucun identifiant brut de puce. Une association connue distingue des bobines de même couleur. Pour une première association, vérifier la fiche proposée en cas d’ambiguïté.

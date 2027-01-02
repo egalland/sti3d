@@ -122,8 +122,16 @@ class StudioProfile {
         return One(All(dialog).Where(e=>e.Current.ControlType==ControlType.Pane&&e.Current.ClassName=="wxWindow"&&
           e.Current.BoundingRectangle.Height<65&&All(e).Any(x=>x.Current.ControlType==ControlType.Image&&Name(x)!="")));
     }
+    // Studio peut préfixer le code RGBA par le nom localisé de la teinte.
+    internal static bool MatchesColorLabel(string text,string rgb){
+        if(!Regex.IsMatch(rgb,@"\A#[0-9A-F]{6}\z"))return false;
+        string suffix="("+rgb+"FF)";
+        if(!text.EndsWith(suffix,StringComparison.OrdinalIgnoreCase))return false;
+        int n=text.Length-suffix.Length;
+        return n==0||(n>1&&char.IsWhiteSpace(text[n-1])&&text.IndexOfAny(new[]{'#','\r','\n'},0,n)<0);
+    }
     static bool ColorIs(E d,string rgb){
-        return All(d).Count(e=>e.Current.ControlType==ControlType.Text&&Name(e).ToUpperInvariant()=="("+rgb+"FF)")==1;
+        return All(d).Count(e=>e.Current.ControlType==ControlType.Text&&MatchesColorLabel(Name(e),rgb))==1;
     }
     static bool ProfileIs(E d,string wanted){
         var field=Selector(d);
